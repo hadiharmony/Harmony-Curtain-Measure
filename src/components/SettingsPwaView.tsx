@@ -17,18 +17,20 @@ import {
   MANDATORY_TEST_CASES,
 } from '../utils/calculator';
 import { downloadPwaZipPackage } from '../utils/pwaZip';
-import { PWAInstallButton } from './PWAInstallButton';
+import { PWAInstallButton, PWAInstallState } from './PWAInstallButton';
 
 interface SettingsPwaViewProps {
   pricing: PricingConfig;
   onUpdatePricing: (next: PricingConfig) => void;
   onNotify: (msg: string) => void;
+  pwaState?: PWAInstallState;
 }
 
 export function SettingsPwaView({
   pricing,
   onUpdatePricing,
   onNotify,
+  pwaState,
 }: SettingsPwaViewProps) {
   const [downloading, setDownloading] = useState(false);
 
@@ -183,7 +185,7 @@ export function SettingsPwaView({
             </p>
           </div>
 
-          <PWAInstallButton />
+          <PWAInstallButton pwaState={pwaState} />
 
           <button
             type="button"

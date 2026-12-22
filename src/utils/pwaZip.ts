@@ -151,6 +151,13 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
 
   <main>
     <section id="view-measure">
+      <div id="install-banner" class="card hide" style="border-color:rgba(17,64,44,0.3);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--green);">Pasang ${APP_INFO.name}</div>
+          <div class="muted">Bisa dibuka dari layar utama &amp; dipakai offline.</div>
+        </div>
+        <button class="btn btn-primary" style="width:auto;min-height:40px;padding:0 14px;font-size:12px;white-space:nowrap;" onclick="installApp()">Install</button>
+      </div>
       <div class="card">
         <button class="accordion-btn" onclick="toggleCustomer()">
           <div>
@@ -568,6 +575,31 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       });
       if (t === 'history') renderHistory();
       if (t === 'settings') renderSettings();
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      var banner = document.getElementById('install-banner');
+      if (banner) banner.classList.remove('hide');
+    });
+    window.addEventListener('appinstalled', function() {
+      deferredInstallPrompt = null;
+      var banner = document.getElementById('install-banner');
+      if (banner) banner.classList.add('hide');
+      toast('Aplikasi berhasil dipasang.');
+    });
+    function installApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function(choice) {
+        if (choice && choice.outcome === 'accepted') {
+          var banner = document.getElementById('install-banner');
+          if (banner) banner.classList.add('hide');
+        }
+        deferredInstallPrompt = null;
+      });
     }
 
     if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{})); }

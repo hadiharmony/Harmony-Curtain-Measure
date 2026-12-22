@@ -11,10 +11,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CustomerAccordion } from './components/CustomerAccordion';
 import { HistoryView } from './components/HistoryView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { RoomCard } from './components/RoomCard';
 import { SettingsPwaView } from './components/SettingsPwaView';
 import { WhatsAppModal } from './components/WhatsAppModal';
 import { APP_INFO, PricingConfig } from './config/pricing';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { CurtainRoom, CustomerInfo, ProjectEstimate } from './types/curtain';
 import {
   calculateProjectTotals,
@@ -76,6 +78,7 @@ export default function App() {
   const [waModalOpen, setWaModalOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const pwaState = usePWAInstall();
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -310,6 +313,20 @@ export default function App() {
                 </button>
               </div>
 
+              {pwaState.isInstallable && !pwaState.isInstalled && (
+                <div className="rounded-2xl bg-white border border-[#11402C]/25 px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#11402C]">
+                      Pasang {APP_INFO.name}
+                    </p>
+                    <p className="text-[11px] text-[#5A6760] truncate">
+                      Bisa dibuka langsung dari layar utama &amp; dipakai offline.
+                    </p>
+                  </div>
+                  <PWAInstallButton compact pwaState={pwaState} />
+                </div>
+              )}
+
               <CustomerAccordion
                 isOpen={customerOpen}
                 onToggle={() => setCustomerOpen((prev) => !prev)}
@@ -480,6 +497,7 @@ export default function App() {
             pricing={pricing}
             onUpdatePricing={setPricing}
             onNotify={notify}
+            pwaState={pwaState}
           />
         )}
 
