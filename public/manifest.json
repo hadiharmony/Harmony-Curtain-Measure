@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Harmony Curtain Measure",
+  "short_name": "Harmony",
+  "description": "Aplikasi internal Harmony Interior untuk pengukuran bidang jendela, perhitungan kebutuhan kain, dan estimasi biaya gorden kain custom.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#11402C",
+  "background_color": "#11402C",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
