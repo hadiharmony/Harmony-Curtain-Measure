@@ -1,6 +1,9 @@
 import {
   FilePlus2,
+  FileText,
   History,
+  ImageDown,
+  Loader2,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -37,6 +40,11 @@ import {
   savePricing,
   saveProjectToHistory,
 } from './utils/storage';
+import {
+  ExportProjectPayload,
+  exportProjectAsPdf,
+  exportProjectAsPng,
+} from './utils/exportReport';
 
 type ActiveTab = 'measure' | 'history' | 'settings';
 
@@ -78,6 +86,7 @@ export default function App() {
   const [pricing, setPricing] = useState<PricingConfig>(() => loadPricing());
   const [history, setHistory] = useState<ProjectEstimate[]>(() => loadHistory());
   const [waModalOpen, setWaModalOpen] = useState<boolean>(false);
+  const [exportingType, setExportingType] = useState<'png' | 'pdf' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const pwaState = usePWAInstall();
@@ -222,6 +231,38 @@ export default function App() {
   const handleRestoreBackup = (nextHistory: ProjectEstimate[], nextPricing: PricingConfig) => {
     setHistory(nextHistory);
     setPricing(nextPricing);
+  };
+
+  const runExport = useCallback(
+    async (type: 'png' | 'pdf', payload: ExportProjectPayload, trackMainState: boolean) => {
+      if (trackMainState) setExportingType(type);
+      try {
+        if (type === 'png') {
+          await exportProjectAsPng(payload);
+          notify('Ringkasan gambar (PNG) berhasil diunduh.');
+        } else {
+          await exportProjectAsPdf(payload);
+          notify('Ringkasan PDF berhasil diunduh.');
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Gagal mengunduh file ringkasan.';
+        notify(msg);
+      } finally {
+        if (trackMainState) setExportingType(null);
+      }
+    },
+    [notify]
+  );
+
+  const handleExportCurrent = (type: 'png' | 'pdf') => {
+    void runExport(
+      type,
+      { estimateNumber, createdAt, customer, rooms, pricing },
+      true
+    );
   };
 
   return (
@@ -423,6 +464,34 @@ export default function App() {
                     Kirim WA
                   </button>
                 </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={exportingType !== null}
+                    onClick={() => handleExportCurrent('png')}
+                    className="min-h-[44px] px-3 rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] hover:bg-[#F6F7F5] text-xs font-semibold text-[#18211C] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {exportingType === 'png' ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#11402C]" />
+                    ) : (
+                      <ImageDown className="w-4 h-4 text-[#11402C]" />
+                    )}
+                    Unduh Gambar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingType !== null}
+                    onClick={() => handleExportCurrent('pdf')}
+                    className="min-h-[44px] px-3 rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] hover:bg-[#F6F7F5] text-xs font-semibold text-[#18211C] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {exportingType === 'pdf' ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-[#11402C]" />
+                    ) : (
+                      <FileText className="w-4 h-4 text-[#11402C]" />
+                    )}
+                    Unduh PDF
+                  </button>
+                </div>
               </section>
             </div>
 
@@ -504,6 +573,34 @@ export default function App() {
                     <Save className="w-4 h-4" />
                     Simpan ke Riwayat
                   </button>
+                  <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={exportingType !== null}
+                      onClick={() => handleExportCurrent('png')}
+                      className="min-h-[44px] px-3 rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] hover:bg-[#F6F7F5] text-xs font-semibold text-[#18211C] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {exportingType === 'png' ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#11402C]" />
+                      ) : (
+                        <ImageDown className="w-4 h-4 text-[#11402C]" />
+                      )}
+                      Gambar PNG
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingType !== null}
+                      onClick={() => handleExportCurrent('pdf')}
+                      className="min-h-[44px] px-3 rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] hover:bg-[#F6F7F5] text-xs font-semibold text-[#18211C] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {exportingType === 'pdf' ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#11402C]" />
+                      ) : (
+                        <FileText className="w-4 h-4 text-[#11402C]" />
+                      )}
+                      Unduh PDF
+                    </button>
+                  </div>
                 </div>
               </section>
             </aside>
@@ -517,6 +614,32 @@ export default function App() {
             onOpen={handleOpenHistoryProject}
             onDuplicate={handleDuplicateHistoryProject}
             onDelete={handleDeleteHistoryProject}
+            onExportPng={(project) =>
+              runExport(
+                'png',
+                {
+                  estimateNumber: project.estimateNumber,
+                  createdAt: project.updatedAt || project.createdAt,
+                  customer: project.customer,
+                  rooms: project.rooms,
+                  pricing,
+                },
+                false
+              )
+            }
+            onExportPdf={(project) =>
+              runExport(
+                'pdf',
+                {
+                  estimateNumber: project.estimateNumber,
+                  createdAt: project.updatedAt || project.createdAt,
+                  customer: project.customer,
+                  rooms: project.rooms,
+                  pricing,
+                },
+                false
+              )
+            }
           />
         )}
 

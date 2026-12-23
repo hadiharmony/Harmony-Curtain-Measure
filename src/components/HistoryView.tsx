@@ -1,4 +1,4 @@
-import { Copy, FolderOpen, Search, Trash2 } from 'lucide-react';
+import { Copy, FileText, FolderOpen, ImageDown, Loader2, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { MAX_HISTORY_PROJECTS } from '../config/pricing';
 import { ProjectEstimate } from '../types/curtain';
@@ -10,6 +10,8 @@ interface HistoryViewProps {
   onOpen: (project: ProjectEstimate) => void;
   onDuplicate: (project: ProjectEstimate) => void;
   onDelete: (projectId: string) => void;
+  onExportPng?: (project: ProjectEstimate) => Promise<void>;
+  onExportPdf?: (project: ProjectEstimate) => Promise<void>;
 }
 
 export function HistoryView({
@@ -18,9 +20,12 @@ export function HistoryView({
   onOpen,
   onDuplicate,
   onDelete,
+  onExportPng,
+  onExportPdf,
 }: HistoryViewProps) {
   const [query, setQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyExport, setBusyExport] = useState<{ id: string; type: 'png' | 'pdf' } | null>(null);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = normalizedQuery
@@ -151,33 +156,83 @@ export function HistoryView({
                     </div>
                   </div>
                 ) : (
-                  <div className="pt-3 border-t border-[#EEF1EE] flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpen(item)}
-                      className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[#11402C] hover:bg-[#0B2A1D] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <FolderOpen className="w-3.5 h-3.5" />
-                      Buka &amp; Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDuplicate(item)}
-                      title="Duplikat proyek"
-                      aria-label="Duplikat proyek"
-                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[#DCE1DD] text-[#5A6760] hover:text-[#11402C] hover:bg-[#F6F7F5] flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <Copy className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(item.id)}
-                      title="Hapus estimasi"
-                      aria-label="Hapus estimasi"
-                      className="min-h-[44px] min-w-[44px] rounded-xl border border-[#DCE1DD] text-[#5A6760] hover:text-red-700 hover:bg-red-50 hover:border-red-200 flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                  <div className="pt-3 border-t border-[#EEF1EE] space-y-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(item)}
+                        className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[#11402C] hover:bg-[#0B2A1D] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" />
+                        Buka &amp; Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDuplicate(item)}
+                        title="Duplikat proyek"
+                        aria-label="Duplikat proyek"
+                        className="min-h-[44px] min-w-[44px] rounded-xl border border-[#DCE1DD] text-[#5A6760] hover:text-[#11402C] hover:bg-[#F6F7F5] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        title="Hapus estimasi"
+                        aria-label="Hapus estimasi"
+                        className="min-h-[44px] min-w-[44px] rounded-xl border border-[#DCE1DD] text-[#5A6760] hover:text-red-700 hover:bg-red-50 hover:border-red-200 flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {(onExportPng || onExportPdf) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {onExportPng && (
+                          <button
+                            type="button"
+                            disabled={busyExport !== null}
+                            onClick={async () => {
+                              setBusyExport({ id: item.id, type: 'png' });
+                              try {
+                                await onExportPng(item);
+                              } finally {
+                                setBusyExport(null);
+                              }
+                            }}
+                            className="min-h-[40px] px-3 rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] hover:bg-[#F6F7F5] text-xs font-medium text-[#18211C] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            {busyExport?.id === item.id && busyExport.type === 'png' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#11402C]" />
+                            ) : (
+                              <ImageDown className="w-3.5 h-3.5 text-[#11402C]" />
+                            )}
+                            Gambar PNG
+                          </button>
+                        )}
+                        {onExportPdf && (
+                          <button
+                            type="button"
+                            disabled={busyExport !== null}
+                            onClick={async () => {
+                              setBusyExport({ id: item.id, type: 'pdf' });
+                              try {
+                                await onExportPdf(item);
+                              } finally {
+                                setBusyExport(null);
+                              }
+                            }}
+                            className="min-h-[40px] px-3 rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] hover:bg-[#F6F7F5] text-xs font-medium text-[#18211C] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            {busyExport?.id === item.id && busyExport.type === 'pdf' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#11402C]" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5 text-[#11402C]" />
+                            )}
+                            PDF
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </article>
