@@ -304,6 +304,22 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     </div>
   </div>
 
+  <div id="photo-modal" class="modal-bg hide" onclick="closePhotoModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong>Foto Referensi</strong>
+        <button class="btn btn-ghost" onclick="closePhotoModal()">Tutup</button>
+      </div>
+      <img id="photo-preview-img" src="" alt="Foto referensi" style="width:100%;max-height:52vh;object-fit:contain;border-radius:10px;background:#F6F7F5;margin-bottom:10px;" />
+      <label class="lbl">Catatan foto (opsional)</label>
+      <input id="photo-preview-cap" type="text" placeholder="Contoh: Ada AC di kanan atas" oninput="updatePhotoCaption(this.value)" />
+      <div class="grid2" style="margin-top:12px;">
+        <button class="btn btn-danger" onclick="deleteActivePhoto()">Hapus Foto</button>
+        <button class="btn btn-primary" onclick="closePhotoModal()">Selesai</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hide"></div>
 
   <script>
@@ -333,7 +349,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     }
     function uid() { return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6); }
     function makeRoom() {
-      return { id: uid(), namaBidang: '', lebarCm: '', tinggiCm: '', jumlahUnit: 1, fabricWidthOption: 280, customFabricWidthCm: '', vitraseWidthOption: 280, vitraseCustomWidthCm: '', fullnessOption: 2.5, customFullness: '', vitraseFullness: '', patternType: 'polos', patternMatch: 'straight', patternRepeatCm: '', headingStyle: 'smokering', openingType: 'center', fabricCode: '', vitraseCode: '', sewingMethod: 'standar', hematAllowance: 15, includeVitrase: false, includeRel: false, includeTassel: false, hargaGordenPerMeter: '', hargaVitrasePerMeter: '', hargaRelPerMeter: '', hargaTasselPerPasang: '', includePemasangan: false, biayaPemasanganPerUnit: '' };
+      return { id: uid(), namaBidang: '', lebarCm: '', tinggiCm: '', jumlahUnit: 1, fabricWidthOption: 280, customFabricWidthCm: '', vitraseWidthOption: 280, vitraseCustomWidthCm: '', fullnessOption: 2.5, customFullness: '', vitraseFullness: '', patternType: 'polos', patternMatch: 'straight', patternRepeatCm: '', headingStyle: 'smokering', openingType: 'center', mountingType: 'outside', fabricCode: '', vitraseCode: '', referencePhotos: [], sewingMethod: 'standar', hematAllowance: 15, includeVitrase: false, includeRel: false, includeTassel: false, hargaGordenPerMeter: '', hargaVitrasePerMeter: '', hargaRelPerMeter: '', hargaTasselPerPasang: '', includePemasangan: false, biayaPemasanganPerUnit: '' };
     }
     function createProject() {
       return { id: uid(), estimateNumber: estNo(), createdAt: new Date().toISOString(), customer: { nama:'', whatsapp:'', lokasi:'', alamat:'', catatan:'' }, rooms: [makeRoom()] };
@@ -387,6 +403,11 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       if (o === 'one-way-right') return 'Satu Arah (Tarik Kanan)';
       return 'Belah Tengah';
     }
+    function fmtMounting(m) {
+      if (m === 'inside') return 'Dalam Kusen (Inside Mount)';
+      if (m === 'ceiling') return 'Plafon / Box Gorden';
+      return 'Luar Kusen (Outside Mount)';
+    }
     function calcRoom(r, idx) {
       const name = (r.namaBidang||'').trim() || ('Bidang ' + (idx+1));
       const L = pNum(r.lebarCm), T = pNum(r.tinggiCm), Q = Math.max(1, parseInt(r.jumlahUnit,10)||1);
@@ -401,6 +422,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       const pRep = pNum(r.patternRepeatCm);
       const hStyle = r.headingStyle || 'smokering';
       const oType = r.openingType || 'center';
+      const mType = r.mountingType || 'outside';
       const fCode = (r.fabricCode || '').trim();
       const vCode = (r.vitraseCode || '').trim();
       const g = calcFabric(L, T, W, A, fG, Q, pType, pMatch, pRep);
@@ -418,7 +440,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       const bR = (L > 0 && r.includeRel) ? relM * hR : 0;
       const bT = r.includeTassel ? (isOneWay ? Math.round(hT / 2) : hT) : 0;
       const subU = bG + bV + bR + bT + bP;
-      return { name, L, T, Q, W, vW, A, fG, fV, hStyle, oType, fCode, vCode, isOneWay, g, v, hG, hV, hR, hT, bG, bV, relM, bR, bT, incP, bP, subU, sub: subU*Q, method: r.sewingMethod, incV: r.includeVitrase, incR: r.includeRel, incT: r.includeTassel };
+      return { name, L, T, Q, W, vW, A, fG, fV, hStyle, oType, mType, fCode, vCode, isOneWay, g, v, hG, hV, hR, hT, bG, bV, relM, bR, bT, incP, bP, subU, sub: subU*Q, method: r.sewingMethod, incV: r.includeVitrase, incR: r.includeRel, incT: r.includeTassel };
     }
 
     function persistDraft() { saveJSON(STORAGE.DRAFT, state); }
@@ -504,6 +526,11 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
             '<button class="chip '+(r.openingType==='one-way-left'?'active':'')+'" data-idx="'+i+'" data-val="one-way-left" onclick="onOpeningClick(this)">Tarik Kiri</button>'+
             '<button class="chip '+(r.openingType==='one-way-right'?'active':'')+'" data-idx="'+i+'" data-val="one-way-right" onclick="onOpeningClick(this)">Tarik Kanan</button>'+
           '</div>'+
+          '<label class="lbl">Tipe Pasang Rel<button type="button" class="info-btn" data-topic="mountingType" onclick="openInfoModal(this)" aria-label="Penjelasan Tipe Pasang">i</button></label><div class="grid3" style="margin-bottom:10px;">'+
+            '<button class="chip '+(r.mountingType==='inside'?'active':'')+'" data-idx="'+i+'" data-val="inside" onclick="onMountingClick(this)">Dalam Kusen</button>'+
+            '<button class="chip '+((r.mountingType||'outside')==='outside'?'active':'')+'" data-idx="'+i+'" data-val="outside" onclick="onMountingClick(this)">Luar Kusen</button>'+
+            '<button class="chip '+(r.mountingType==='ceiling'?'active':'')+'" data-idx="'+i+'" data-val="ceiling" onclick="onMountingClick(this)">Plafon / Box</button>'+
+          '</div>'+
           '<div style="margin-bottom:10px;"><label class="lbl">Kode / Warna Kain Gorden (opsional)</label><input type="text" value="'+esc(r.fabricCode||'')+'" placeholder="Contoh: Blackout BL-04 Grey" data-idx="'+i+'" oninput="setRoomField(this, 13)" /></div>'+
           '<div style="margin-bottom:10px;"><label class="lbl">Harga Kain Gorden / meter (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaGordenPerMeter||'')+'" placeholder="'+pricing.gordenPerMeter+'" data-idx="'+i+'" oninput="setRoomField(this, 5)" /></div>'+
           '<label class="chk-row"><span><input type="checkbox" '+(r.includeVitrase?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 0)" />Vitrase Lapis Dalam (L '+res.vW+' cm · <span id="fv-lbl-'+i+'">'+fmtF(res.fV)+'</span>×)</span><span id="v-amt-'+i+'" class="num muted">'+(res.incV&&res.g.valid?fmtRp(res.bV*res.Q):'')+'</span></label>'+
@@ -519,6 +546,13 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
           (r.includeTassel ? '<div style="padding:0 8px 8px 34px;"><label class="lbl">Harga Tassel &amp; Hook / pasang (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaTasselPerPasang||'')+'" placeholder="'+pricing.tasselPerPasang+'" data-idx="'+i+'" oninput="setRoomField(this, 8)" /></div>' : '')+
           '<label class="chk-row"><span><input type="checkbox" '+(r.includePemasangan?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 3)" />Biaya Pemasangan (per unit)</span><span id="p-amt-'+i+'" class="num muted">'+(res.incP&&res.bP>0?fmtRp(res.bP*res.Q):'')+'</span></label>'+
           (r.includePemasangan ? '<div style="padding:0 8px 8px 34px;"><label class="lbl">Nominal Pemasangan / unit (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.biayaPemasanganPerUnit||'')+'" placeholder="100000" data-idx="'+i+'" oninput="setRoomField(this, 9)" /></div>' : '')+
+          '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #EEF1EE;">'+
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span class="lbl" style="margin:0;">Foto Referensi (maks. 3)</span><span class="muted num">'+((r.referencePhotos||[]).length)+'/3</span></div>'+
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">'+
+              (r.referencePhotos||[]).map(function(ph, pi){ return '<button type="button" style="width:68px;height:68px;padding:0;border:1px solid #DCE1DD;border-radius:10px;overflow:hidden;background:#FAFBF9;cursor:pointer;" data-idx="'+i+'" data-pi="'+pi+'" onclick="openPhotoModal(this)"><img src="'+ph.dataUrl+'" alt="Foto '+(pi+1)+'" style="width:100%;height:100%;object-fit:cover;" /></button>'; }).join('')+
+              (((r.referencePhotos||[]).length < 3) ? '<label style="width:68px;height:68px;border:1px dashed rgba(17,64,44,0.45);border-radius:10px;background:#FAFBF9;color:#11402C;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;">+ Foto<input type="file" accept="image/*" multiple class="hide" data-idx="'+i+'" onchange="onAddPhoto(this)" /></label>' : '')+
+            '</div>'+
+          '</div>'+
           '<div id="room-out-'+i+'">'+buildRoomSummaryHtml(res)+'</div>'+
           '</div></article>';
       }).join('');
@@ -611,6 +645,57 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       state.rooms[i].openingType = el.dataset.val;
       persistDraft(); renderRooms();
     }
+    function onMountingClick(el) {
+      var i = Number(el.dataset.idx);
+      state.rooms[i].mountingType = el.dataset.val;
+      persistDraft(); renderRooms();
+    }
+    var _activePhoto = null;
+    function onAddPhoto(input) {
+      var i = Number(input.dataset.idx);
+      var files = input.files ? Array.prototype.slice.call(input.files) : [];
+      input.value = '';
+      if (!files.length) return;
+      if (!Array.isArray(state.rooms[i].referencePhotos)) state.rooms[i].referencePhotos = [];
+      var rem = 3 - state.rooms[i].referencePhotos.length;
+      if (rem <= 0) { toast('Maksimal 3 foto per bidang.'); return; }
+      files.slice(0, rem).forEach(function(file) {
+        var rd = new FileReader();
+        rd.onload = function() {
+          var img = new Image();
+          img.onload = function() {
+            var w = img.width, h = img.height, maxD = 720;
+            if (w > maxD || h > maxD) { if (w >= h) { h = Math.round(h*maxD/w); w = maxD; } else { w = Math.round(w*maxD/h); h = maxD; } }
+            var c = document.createElement('canvas'); c.width = Math.max(1,w); c.height = Math.max(1,h);
+            var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,c.width,c.height); ctx.drawImage(img,0,0,c.width,c.height);
+            state.rooms[i].referencePhotos.push({ id: uid(), dataUrl: c.toDataURL('image/jpeg', 0.62), caption: '', createdAt: new Date().toISOString() });
+            persistDraft(); renderRooms();
+          };
+          img.src = String(rd.result || '');
+        };
+        rd.readAsDataURL(file);
+      });
+    }
+    function openPhotoModal(el) {
+      var ri = Number(el.dataset.idx), pi = Number(el.dataset.pi);
+      var ph = (state.rooms[ri].referencePhotos || [])[pi];
+      if (!ph) return;
+      _activePhoto = { ri: ri, pi: pi };
+      document.getElementById('photo-preview-img').src = ph.dataUrl;
+      document.getElementById('photo-preview-cap').value = ph.caption || '';
+      document.getElementById('photo-modal').classList.remove('hide');
+    }
+    function updatePhotoCaption(val) {
+      if (!_activePhoto) return;
+      var ph = (state.rooms[_activePhoto.ri].referencePhotos || [])[_activePhoto.pi];
+      if (ph) { ph.caption = val; persistDraft(); }
+    }
+    function deleteActivePhoto() {
+      if (!_activePhoto) return;
+      state.rooms[_activePhoto.ri].referencePhotos.splice(_activePhoto.pi, 1);
+      persistDraft(); closePhotoModal(); renderRooms(); toast('Foto dihapus.');
+    }
+    function closePhotoModal() { _activePhoto = null; document.getElementById('photo-modal').classList.add('hide'); }
     function onVitWidthClick(el) {
       var i = Number(el.dataset.idx);
       var v = el.dataset.val;
@@ -658,6 +743,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
         lines.push('Lebar Kain: '+res.W+' cm');
         lines.push('Model Kepala: '+fmtHeading(res.hStyle));
         lines.push('Bukaan: '+fmtOpening(res.oType));
+        lines.push('Tipe Pasang: '+fmtMounting(res.mType));
         if (res.fCode) lines.push('Kode Kain: '+res.fCode);
         lines.push('Metode: '+(res.method==='standar'?'Standar (toleransi 30 cm)':'Hemat Kain (toleransi '+res.A+' cm)'));
         lines.push('Fullness: '+fmtF(res.fG)+'×');
@@ -763,6 +849,16 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
         b: [
           ['Belah Tengah', 'Membuka ke kiri & kanan. Tassel dihitung 1 pasang (2 pcs)/unit.'],
           ['Satu Arah (Kiri / Kanan)', 'Ditarik ke satu sisi. Tassel dihitung 1 pcs (½ pasang)/unit.']
+        ]
+      },
+      mountingType: {
+        t: 'Tipe Pasang Rel',
+        s: 'Posisi dudukan rel terhadap kusen atau plafon',
+        p: ['Membantu tim pemasangan menyiapkan bracket dan memeriksa ruang untuk double rail.'],
+        b: [
+          ['Dalam Kusen (Inside)', 'Dipasang di dalam rongga kusen; cek kedalaman ±10–12 cm untuk double rail.'],
+          ['Luar Kusen (Outside)', 'Menempel dinding di atas/luar kusen (paling umum).'],
+          ['Plafon / Box Gorden', 'Menempel plafon atau tersembunyi di dalam drop ceiling / box gorden.']
         ]
       }
     };
@@ -901,7 +997,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
 }
 
 function buildStandaloneSw(): string {
-  return `const CACHE_NAME = 'harmony-curtain-measure-standalone-v1.1.0';
+  return `const CACHE_NAME = 'harmony-curtain-measure-standalone-v1.2.0';
 const ASSETS = [
   './',
   './index.html',

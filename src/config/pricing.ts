@@ -2,7 +2,7 @@ export const APP_INFO = {
   name: 'Harmony Curtain Measure',
   shortName: 'Harmony',
   brand: 'Harmony Interior',
-  version: 'V1.1.0',
+  version: 'V1.2.0',
 } as const;
 
 export const FULLNESS_STANDARD = 2.5;
@@ -15,6 +15,7 @@ export const HEMAT_KAIN_ALLOWANCES = [10, 15, 20, 25] as const;
 
 export const RAIL_EXTRA_CM = 20;
 export const MAX_HISTORY_PROJECTS = 30;
+export const MAX_PHOTOS_PER_ROOM = 3;
 
 export interface PricingConfig {
   gordenPerMeter: number;

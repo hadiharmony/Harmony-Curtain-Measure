@@ -6,6 +6,14 @@ export type FabricPatternType = 'polos' | 'bermotif';
 export type PatternMatchType = 'straight' | 'half-drop' | 'railroaded';
 export type HeadingStyle = 'smokering' | 'plisket' | 's-fold' | 'hook';
 export type OpeningType = 'center' | 'one-way-left' | 'one-way-right';
+export type MountingType = 'inside' | 'outside' | 'ceiling';
+
+export interface ReferencePhoto {
+  id: string;
+  dataUrl: string;
+  caption?: string;
+  createdAt: string;
+}
 
 export interface CustomerInfo {
   nama: string;
@@ -33,8 +41,10 @@ export interface CurtainRoom {
   patternRepeatCm?: string;
   headingStyle?: HeadingStyle;
   openingType?: OpeningType;
+  mountingType?: MountingType;
   fabricCode?: string;
   vitraseCode?: string;
+  referencePhotos?: ReferencePhoto[];
   sewingMethod: SewingMethod;
   hematAllowance: HematAllowance;
   includeVitrase: boolean;
@@ -82,6 +92,7 @@ export interface RoomCalculationResult {
   vitraseLebarKainCm: number;
   headingStyle: HeadingStyle;
   openingType: OpeningType;
+  mountingType: MountingType;
   fabricCode: string;
   vitraseCode: string;
   sewingMethod: SewingMethod;

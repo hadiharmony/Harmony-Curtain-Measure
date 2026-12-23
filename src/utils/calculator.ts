@@ -12,6 +12,7 @@ import {
   FabricCalculationDetail,
   FabricPatternType,
   HeadingStyle,
+  MountingType,
   OpeningType,
   PatternMatchType,
   ProjectEstimate,
@@ -69,8 +70,10 @@ export function createDefaultRoom(): CurtainRoom {
     patternRepeatCm: '',
     headingStyle: 'smokering',
     openingType: 'center',
+    mountingType: 'outside',
     fabricCode: '',
     vitraseCode: '',
+    referencePhotos: [],
     sewingMethod: 'standar',
     hematAllowance: 15,
     includeVitrase: false,
@@ -121,6 +124,17 @@ export function formatOpeningType(opening: OpeningType): string {
       return 'Satu Arah (Tarik Kiri)';
     case 'one-way-right':
       return 'Satu Arah (Tarik Kanan)';
+  }
+}
+
+export function formatMountingType(mounting: MountingType): string {
+  switch (mounting) {
+    case 'inside':
+      return 'Dalam Kusen (Inside Mount)';
+    case 'outside':
+      return 'Luar Kusen (Outside Mount)';
+    case 'ceiling':
+      return 'Plafon / Box Gorden';
   }
 }
 
@@ -339,6 +353,7 @@ export function calculateRoom(
   const vitraseLebarKainCm = resolveVitraseFabricWidth(room);
   const headingStyle: HeadingStyle = room.headingStyle ?? 'smokering';
   const openingType: OpeningType = room.openingType ?? 'center';
+  const mountingType: MountingType = room.mountingType ?? 'outside';
   const fabricCode = (room.fabricCode || '').trim();
   const vitraseCode = (room.vitraseCode || '').trim();
   const toleransiCm = resolveAllowance(room);
@@ -438,6 +453,7 @@ export function calculateRoom(
     vitraseLebarKainCm,
     headingStyle,
     openingType,
+    mountingType,
     fabricCode,
     vitraseCode,
     sewingMethod: room.sewingMethod,
@@ -604,6 +620,7 @@ export function buildWhatsAppMessage(
     lines.push(`Lebar Kain: ${formatDimension(res.lebarKainCm)} cm`);
     lines.push(`Model Kepala: ${formatHeadingStyle(res.headingStyle)}`);
     lines.push(`Bukaan: ${formatOpeningType(res.openingType)}`);
+    lines.push(`Tipe Pasang: ${formatMountingType(res.mountingType)}`);
     if (res.fabricCode) {
       lines.push(`Kode Kain: ${res.fabricCode}`);
     }

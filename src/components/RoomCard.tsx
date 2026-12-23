@@ -16,6 +16,7 @@ import {
   FullnessOption,
   HeadingStyle,
   HematAllowance,
+  MountingType,
   OpeningType,
   PatternMatchType,
   RoomCalculationResult,
@@ -28,6 +29,7 @@ import {
 } from '../utils/calculator';
 import { CuttingDiagram } from './CuttingDiagram';
 import { InfoTrigger } from './InfoTrigger';
+import { ReferencePhotoSection } from './ReferencePhotoSection';
 
 interface RoomCardProps {
   room: CurtainRoom;
@@ -561,6 +563,46 @@ export function RoomCard({
           </div>
         </div>
 
+        {/* Mounting Type */}
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-2">
+            <span>Tipe Pasang Rel</span>
+            <InfoTrigger topic="mountingType" />
+          </span>
+          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Tipe pasang rel">
+            {([
+              { value: 'inside', label: 'Dalam Kusen', sub: 'Inside' },
+              { value: 'outside', label: 'Luar Kusen', sub: 'Outside' },
+              { value: 'ceiling', label: 'Plafon / Box', sub: 'Drop ceiling' },
+            ] as { value: MountingType; label: string; sub: string }[]).map((opt) => {
+              const active = (room.mountingType ?? 'outside') === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onUpdate({ ...room, mountingType: opt.value })}
+                  className={`min-h-[44px] px-1.5 py-1.5 rounded-xl text-center transition-colors border cursor-pointer ${
+                    active
+                      ? 'bg-[#11402C] text-white border-[#11402C]'
+                      : 'bg-[#FAFBF9] text-[#18211C] border-[#DCE1DD] hover:border-[#11402C]/40'
+                  }`}
+                >
+                  <span className="block text-[11px] font-semibold leading-tight">{opt.label}</span>
+                  <span
+                    className={`block text-[10px] leading-tight mt-0.5 ${
+                      active ? 'text-white/80' : 'text-[#5A6760]'
+                    }`}
+                  >
+                    {opt.sub}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Gorden Fabric Code & Unit Price */}
         <div className="pt-1 border-t border-[#EEF1EE] space-y-3">
           <div className="pt-2">
@@ -907,10 +949,23 @@ export function RoomCard({
           </div>
         </div>
 
-        {/* Visual Cutting Diagram & Breakdown */}
+        {/* Visual Cutting Diagram (above Reference Photos) */}
+        {result.valid && (
+          <div className="pt-4 border-t border-[#E2E6E2]">
+            <CuttingDiagram detail={result.gorden} />
+          </div>
+        )}
+
+        {/* Reference Photos (Client-side compressed, max 3/bidang) */}
+        <ReferencePhotoSection
+          roomName={result.displayName}
+          photos={room.referencePhotos || []}
+          onChange={(nextPhotos) => onUpdate({ ...room, referencePhotos: nextPhotos })}
+        />
+
+        {/* Numeric Specs & Cost Breakdown */}
         {result.valid ? (
           <div className="pt-4 border-t border-[#E2E6E2] space-y-3.5">
-            <CuttingDiagram detail={result.gorden} />
 
             {/* Numeric Specs Line */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">

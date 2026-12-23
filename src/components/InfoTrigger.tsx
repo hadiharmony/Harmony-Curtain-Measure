@@ -9,7 +9,8 @@ export type InfoTopic =
   | 'patternMatch'
   | 'patternRepeat'
   | 'headingStyle'
-  | 'openingType';
+  | 'openingType'
+  | 'mountingType';
 
 interface TopicContent {
   title: string;
@@ -115,6 +116,18 @@ const TOPIC_MAP: Record<InfoTopic, TopicContent> = {
     bullets: [
       { label: 'Belah Tengah (Center Open)', desc: 'Gorden membuka ke sisi kiri dan kanan. Tassel & Hook otomatis dihitung 1 pasang (2 pcs) per unit.' },
       { label: 'Satu Arah (Tarik Kiri / Kanan)', desc: 'Seluruh kain ditarik ke satu sisi saja (cocok untuk pintu sempit atau sudut dinding). Tassel & Hook otomatis dihitung 1 pcs (½ pasang) per unit.' },
+    ],
+  },
+  mountingType: {
+    title: 'Tipe Pasang Rel',
+    subtitle: 'Posisi dudukan rel terhadap kusen atau plafon',
+    paragraphs: [
+      'Menentukan tipe pasang sejak survei membantu tim pemasangan menyiapkan bracket yang tepat serta memastikan ruang cukup untuk double rail (gorden + vitrase).',
+    ],
+    bullets: [
+      { label: 'Dalam Kusen (Inside Mount)', desc: 'Rel dipasang di dalam rongga kusen jendela. Periksa kedalaman kusen (minimal ±10–12 cm untuk double rail) dan pastikan gagang jendela tidak mentok.' },
+      { label: 'Luar Kusen (Outside Mount)', desc: 'Rel dipasang menempel dinding di atas/luar kusen (paling umum). Lebar rel biasanya dilebihkan ±10 cm kiri & kanan.' },
+      { label: 'Plafon / Box Gorden', desc: 'Rel menempel langsung di plafon atau tersembunyi di dalam drop ceiling / box gorden untuk tampilan rapi dari atas ke lantai.' },
     ],
   },
 };
