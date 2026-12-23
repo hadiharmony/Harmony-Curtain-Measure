@@ -10,9 +10,11 @@ import {
 } from '../config/pricing';
 import {
   CurtainRoom,
+  FabricPatternType,
   FabricWidthOption,
   FullnessOption,
   HematAllowance,
+  PatternMatchType,
   RoomCalculationResult,
 } from '../types/curtain';
 import {
@@ -22,6 +24,7 @@ import {
   formatRupiah,
 } from '../utils/calculator';
 import { CuttingDiagram } from './CuttingDiagram';
+import { InfoTrigger } from './InfoTrigger';
 
 interface RoomCardProps {
   room: CurtainRoom;
@@ -249,8 +252,9 @@ export function RoomCard({
         {/* Fullness Selector */}
         <div>
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-2">
-            <span className="text-xs font-medium text-[#5A6760]">
-              Fullness Gorden (Kerutan)
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760]">
+              <span>Fullness Gorden (Kerutan)</span>
+              <InfoTrigger topic="fullness" />
             </span>
             <span className="text-xs text-[#5A6760] tabular-nums">
               Standar Harmony <strong className="text-[#11402C] font-mono">{formatFullness(FULLNESS_STANDARD)}×</strong>
@@ -314,10 +318,117 @@ export function RoomCard({
           )}
         </div>
 
+        {/* Fabric Pattern / Motif & Repeat */}
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-2">
+            <span>Motif Kain</span>
+            <InfoTrigger topic="patternType" />
+          </span>
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2F4F2]">
+            {([
+              { value: 'polos', label: 'Polos' },
+              { value: 'bermotif', label: 'Bermotif' },
+            ] as { value: FabricPatternType; label: string }[]).map((opt) => {
+              const currentPattern: FabricPatternType = room.patternType ?? 'polos';
+              const active = currentPattern === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => onUpdate({ ...room, patternType: opt.value })}
+                  className={`min-h-[44px] rounded-lg text-sm font-medium transition-colors whitespace-nowrap px-3 cursor-pointer ${
+                    active
+                      ? 'bg-white text-[#11402C] shadow-xs'
+                      : 'text-[#5A6760] hover:text-[#18211C]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {(room.patternType ?? 'polos') === 'bermotif' && (
+            <div className="mt-3 rounded-xl bg-[#FAFBF9] border border-[#E2E6E2] p-3 space-y-3 animate-slide-up">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-2">
+                  <span>Jenis Sambungan</span>
+                  <InfoTrigger topic="patternMatch" />
+                </span>
+                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Jenis sambungan motif">
+                  {([
+                    { value: 'straight', label: 'Straight Match', sub: 'Sejajar' },
+                    { value: 'half-drop', label: 'Half-Drop', sub: 'Selang-seling' },
+                    { value: 'railroaded', label: 'Railroaded', sub: 'Horizontal' },
+                  ] as { value: PatternMatchType; label: string; sub: string }[]).map((opt) => {
+                    const currentMatch: PatternMatchType = room.patternMatch ?? 'straight';
+                    const active = currentMatch === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => onUpdate({ ...room, patternMatch: opt.value })}
+                        className={`min-h-[48px] rounded-xl px-1.5 py-1.5 text-center border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#11402C] text-white border-[#11402C]'
+                            : 'bg-white text-[#18211C] border-[#DCE1DD] hover:border-[#11402C]/40'
+                        }`}
+                      >
+                        <span className="block text-xs font-semibold leading-tight">{opt.label}</span>
+                        <span
+                          className={`block text-[10px] leading-tight mt-0.5 ${
+                            active ? 'text-white/80' : 'text-[#5A6760]'
+                          }`}
+                        >
+                          {opt.sub}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`repeat-${room.id}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-1"
+                >
+                  <span>Pattern Repeat (cm)</span>
+                  <InfoTrigger topic="patternRepeat" />
+                </label>
+                <div className="relative w-full sm:w-52">
+                  <input
+                    id={`repeat-${room.id}`}
+                    type="text"
+                    inputMode="decimal"
+                    value={room.patternRepeatCm || ''}
+                    onChange={(e) => onUpdate({ ...room, patternRepeatCm: e.target.value })}
+                    placeholder="Contoh: 64"
+                    className="w-full min-h-[44px] rounded-xl border border-[#B89242] bg-white pl-3.5 pr-10 text-sm font-mono font-medium tabular-nums text-[#18211C] placeholder:font-sans placeholder:text-[#8E9A93] focus:border-[#11402C]"
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#5A6760]">
+                    cm
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#5A6760] mt-1.5 leading-relaxed">
+                  {(room.patternMatch ?? 'straight') === 'railroaded'
+                    ? 'Isi repeat horizontal (R_H). Jika T+A < lebar kain, panjang dibulatkan ke kelipatan R_H.'
+                    : (room.patternMatch ?? 'straight') === 'half-drop'
+                      ? 'Isi repeat vertikal (R_V). Sistem menambahkan +1 repeat per panel untuk keamanan pemesanan.'
+                      : 'Isi repeat vertikal (R_V). Kain dipotong panel vertikal agar arah motif tetap tegak.'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Sewing Method */}
         <div>
-          <span className="block text-xs font-medium text-[#5A6760] mb-2">
-            Metode Jahit &amp; Toleransi
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-2">
+            <span>Metode Jahit &amp; Toleransi</span>
+            <InfoTrigger topic="sewing" />
           </span>
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F2F4F2]">
             <button
@@ -654,9 +765,18 @@ export function RoomCard({
                 </span>
               </div>
               <div>
-                <span className="block text-[#5A6760]">Tinggi Potong (T+A)</span>
+                <span className="block text-[#5A6760]">
+                  {result.gorden.mode === 'panel' && result.gorden.repeatCount > 0
+                    ? `Potong / Panel (${result.gorden.repeatCount} rep)`
+                    : 'Tinggi Potong (T+A)'}
+                </span>
                 <span className="font-mono font-medium text-[#18211C] tabular-nums">
-                  {formatDimension(result.gorden.tinggiPotongCm)} cm
+                  {formatDimension(
+                    result.gorden.mode === 'panel'
+                      ? result.gorden.adjustedCutHeightCm
+                      : result.gorden.tinggiPotongCm
+                  )}{' '}
+                  cm
                 </span>
               </div>
               <div>
@@ -681,8 +801,16 @@ export function RoomCard({
                   <span className="block text-xs text-[#5A6760] font-mono tabular-nums">
                     {formatMeter(result.gorden.meterPerUnit)} m/unit
                     {result.gorden.mode === 'panel' ? ` · ${result.gorden.jumlahPanel} panel` : ' · utuh'}
+                    {result.gorden.patternType === 'bermotif' && result.gorden.repeatCount > 0
+                      ? ` · ${result.gorden.repeatCount} rep`
+                      : ''}
                     {' '}· {formatRupiah(result.hargaGordenPerMeter)}/m
                   </span>
+                  {result.gorden.patternType === 'bermotif' && result.gorden.wasteMeterPerUnit > 0.001 && (
+                    <span className="block text-[11px] text-[#7D6124] font-mono tabular-nums">
+                      Selisih sambung motif +{formatMeter(result.gorden.wasteMeterPerUnit)} m/unit
+                    </span>
+                  )}
                 </div>
                 <span className="font-mono font-medium text-[#18211C] tabular-nums shrink-0">
                   {formatRupiah(result.biayaGordenTotal)}

@@ -2,6 +2,8 @@ export type SewingMethod = 'standar' | 'hemat';
 export type FabricWidthOption = 280 | 240 | 200 | 140 | 'custom';
 export type FullnessOption = 2 | 2.5 | 3 | 'custom';
 export type HematAllowance = 10 | 15 | 20 | 25;
+export type FabricPatternType = 'polos' | 'bermotif';
+export type PatternMatchType = 'straight' | 'half-drop' | 'railroaded';
 
 export interface CustomerInfo {
   nama: string;
@@ -22,6 +24,9 @@ export interface CurtainRoom {
   fullnessOption?: FullnessOption;
   customFullness?: string;
   vitraseFullness?: string;
+  patternType?: FabricPatternType;
+  patternMatch?: PatternMatchType;
+  patternRepeatCm?: string;
   sewingMethod: SewingMethod;
   hematAllowance: HematAllowance;
   includeVitrase: boolean;
@@ -46,6 +51,13 @@ export interface FabricCalculationDetail {
   fullness: number;
   lebarKebutuhanCm: number;
   tinggiPotongCm: number;
+  adjustedCutHeightCm: number;
+  patternType: FabricPatternType;
+  patternMatch: PatternMatchType;
+  patternRepeatCm: number;
+  repeatCount: number;
+  forcedPanelByPattern: boolean;
+  wasteMeterPerUnit: number;
   jumlahPanel: number;
   meterPerUnit: number;
   totalMeter: number;

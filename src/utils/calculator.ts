@@ -9,6 +9,8 @@ import {
 import {
   CurtainRoom,
   FabricCalculationDetail,
+  FabricPatternType,
+  PatternMatchType,
   ProjectEstimate,
   ProjectTotals,
   RoomCalculationResult,
@@ -57,6 +59,9 @@ export function createDefaultRoom(): CurtainRoom {
     fullnessOption: 2.5,
     customFullness: '',
     vitraseFullness: '',
+    patternType: 'polos',
+    patternMatch: 'straight',
+    patternRepeatCm: '',
     sewingMethod: 'standar',
     hematAllowance: 15,
     includeVitrase: false,
@@ -98,13 +103,23 @@ export function resolveAllowance(room: CurtainRoom): number {
   return room.sewingMethod === 'standar' ? STANDARD_ALLOWANCE : room.hematAllowance;
 }
 
+export interface PatternCalcOptions {
+  patternType?: FabricPatternType;
+  patternMatch?: PatternMatchType;
+  patternRepeatCm?: number;
+}
+
 /**
- * Mesin perhitungan kebutuhan kain dinamis berdasarkan lebar kain (W).
+ * Mesin perhitungan kebutuhan kain dinamis berdasarkan lebar kain (W)
+ * dan konfigurasi motif / pattern repeat (opsional).
  *
  * Catatan tepi produksi:
- * Saat tinggi potong (T + A) tepat sama dengan lebar kain (W), contoh uji wajib #3
- * (245 × 265 cm, toleransi 15 cm, lebar kain 280 cm -> 280 cm) menggunakan metode
- * panel (3 panel × 2,80 m = 8,40 m) agar pinggiran kain (selvage) aman saat produksi.
+ * - Saat tinggi potong (T + A) tepat sama dengan lebar kain (W), contoh uji wajib #3
+ *   (245 × 265 cm, toleransi 15 cm, lebar kain 280 cm -> 280 cm) menggunakan metode
+ *   panel (3 panel × 2,80 m = 8,40 m) agar pinggiran kain (selvage) aman saat produksi.
+ * - Untuk kain bermotif Straight Match / Half-Drop Match dengan repeat > 0, kain
+ *   dipotong vertikal (Metode Panel) agar arah motif tetap tegak dan menyambung.
+ *   Half-Drop menggunakan standar aman pemesanan (+1 repeat penuh per panel).
  */
 export function calculateFabricNeeds(
   lebarBidangCm: number,
@@ -112,11 +127,20 @@ export function calculateFabricNeeds(
   lebarKainCm: number,
   toleransiCm: number,
   fullness: number,
-  jumlahUnit: number
+  jumlahUnit: number,
+  patternOptions?: PatternCalcOptions
 ): FabricCalculationDetail {
   const safeQty = Math.max(1, Math.floor(jumlahUnit) || 1);
   const lebarKebutuhanCm = lebarBidangCm * fullness;
   const tinggiPotongCm = tinggiJadiCm + toleransiCm;
+  const patternType: FabricPatternType = patternOptions?.patternType ?? 'polos';
+  const patternMatch: PatternMatchType = patternOptions?.patternMatch ?? 'straight';
+  const patternRepeatCm =
+    patternType === 'bermotif' &&
+    patternOptions?.patternRepeatCm &&
+    patternOptions.patternRepeatCm > 0
+      ? patternOptions.patternRepeatCm
+      : 0;
 
   if (lebarBidangCm <= 0 || tinggiJadiCm <= 0 || lebarKainCm <= 0) {
     return {
@@ -130,6 +154,13 @@ export function calculateFabricNeeds(
       fullness,
       lebarKebutuhanCm,
       tinggiPotongCm,
+      adjustedCutHeightCm: tinggiPotongCm,
+      patternType,
+      patternMatch,
+      patternRepeatCm,
+      repeatCount: 0,
+      forcedPanelByPattern: false,
+      wasteMeterPerUnit: 0,
       jumlahPanel: 0,
       meterPerUnit: 0,
       totalMeter: 0,
@@ -137,10 +168,42 @@ export function calculateFabricNeeds(
   }
 
   const isExactEdgePanel = Math.abs(tinggiPotongCm - lebarKainCm) < 1e-9;
-  const usePanel = tinggiPotongCm >= lebarKainCm;
+  const isVerticalPattern =
+    patternType === 'bermotif' &&
+    patternRepeatCm > 0 &&
+    (patternMatch === 'straight' || patternMatch === 'half-drop');
+  const forcedPanelByPattern = isVerticalPattern && tinggiPotongCm < lebarKainCm;
+  const usePanel = isVerticalPattern || tinggiPotongCm >= lebarKainCm;
 
   if (!usePanel) {
-    const meterPerUnit = lebarKebutuhanCm / 100;
+    const baseMeterPerUnit = lebarKebutuhanCm / 100;
+    if (patternType === 'bermotif' && patternRepeatCm > 0 && patternMatch === 'railroaded') {
+      const repeatCount = Math.ceil(lebarKebutuhanCm / patternRepeatCm);
+      const meterPerUnit = (repeatCount * patternRepeatCm) / 100;
+      return {
+        valid: true,
+        mode: 'utuh',
+        isExactEdgePanel: false,
+        lebarBidangCm,
+        tinggiJadiCm,
+        lebarKainCm,
+        toleransiCm,
+        fullness,
+        lebarKebutuhanCm,
+        tinggiPotongCm,
+        adjustedCutHeightCm: tinggiPotongCm,
+        patternType,
+        patternMatch,
+        patternRepeatCm,
+        repeatCount,
+        forcedPanelByPattern: false,
+        wasteMeterPerUnit: Math.max(0, meterPerUnit - baseMeterPerUnit),
+        jumlahPanel: 1,
+        meterPerUnit,
+        totalMeter: meterPerUnit * safeQty,
+      };
+    }
+
     return {
       valid: true,
       mode: 'utuh',
@@ -152,14 +215,51 @@ export function calculateFabricNeeds(
       fullness,
       lebarKebutuhanCm,
       tinggiPotongCm,
+      adjustedCutHeightCm: tinggiPotongCm,
+      patternType,
+      patternMatch,
+      patternRepeatCm,
+      repeatCount: 0,
+      forcedPanelByPattern: false,
+      wasteMeterPerUnit: 0,
       jumlahPanel: 1,
-      meterPerUnit,
-      totalMeter: meterPerUnit * safeQty,
+      meterPerUnit: baseMeterPerUnit,
+      totalMeter: baseMeterPerUnit * safeQty,
     };
   }
 
   const jumlahPanel = Math.ceil(lebarKebutuhanCm / lebarKainCm);
-  const meterPerUnit = jumlahPanel * (tinggiPotongCm / 100);
+  const basePanelMeter = jumlahPanel * (tinggiPotongCm / 100);
+
+  if (patternType === 'bermotif' && patternRepeatCm > 0) {
+    const baseRepeats = Math.ceil(tinggiPotongCm / patternRepeatCm);
+    const repeatCount = patternMatch === 'half-drop' ? baseRepeats + 1 : baseRepeats;
+    const adjustedCutHeightCm = repeatCount * patternRepeatCm;
+    const meterPerUnit = jumlahPanel * (adjustedCutHeightCm / 100);
+
+    return {
+      valid: true,
+      mode: 'panel',
+      isExactEdgePanel: !forcedPanelByPattern && isExactEdgePanel,
+      lebarBidangCm,
+      tinggiJadiCm,
+      lebarKainCm,
+      toleransiCm,
+      fullness,
+      lebarKebutuhanCm,
+      tinggiPotongCm,
+      adjustedCutHeightCm,
+      patternType,
+      patternMatch,
+      patternRepeatCm,
+      repeatCount,
+      forcedPanelByPattern,
+      wasteMeterPerUnit: Math.max(0, meterPerUnit - basePanelMeter),
+      jumlahPanel,
+      meterPerUnit,
+      totalMeter: meterPerUnit * safeQty,
+    };
+  }
 
   return {
     valid: true,
@@ -172,9 +272,16 @@ export function calculateFabricNeeds(
     fullness,
     lebarKebutuhanCm,
     tinggiPotongCm,
+    adjustedCutHeightCm: tinggiPotongCm,
+    patternType,
+    patternMatch,
+    patternRepeatCm,
+    repeatCount: 0,
+    forcedPanelByPattern: false,
+    wasteMeterPerUnit: 0,
     jumlahPanel,
-    meterPerUnit,
-    totalMeter: meterPerUnit * safeQty,
+    meterPerUnit: basePanelMeter,
+    totalMeter: basePanelMeter * safeQty,
   };
 }
 
@@ -192,6 +299,7 @@ export function calculateRoom(
 
   const gordenFullness = resolveGordenFullness(room);
   const vitraseFullness = resolveVitraseFullness(room);
+  const patternRepeatCm = parseNumericInput(room.patternRepeatCm || '');
 
   const gorden = calculateFabricNeeds(
     lebarCm,
@@ -199,7 +307,12 @@ export function calculateRoom(
     lebarKainCm,
     toleransiCm,
     gordenFullness,
-    jumlahUnit
+    jumlahUnit,
+    {
+      patternType: room.patternType ?? 'polos',
+      patternMatch: room.patternMatch ?? 'straight',
+      patternRepeatCm,
+    }
   );
 
   const vitrase = calculateFabricNeeds(
@@ -431,8 +544,23 @@ export function buildWhatsAppMessage(
     lines.push(`Lebar Kain: ${formatDimension(res.lebarKainCm)} cm`);
     lines.push(`Metode: ${metodeLabel}`);
     lines.push(`Fullness: ${formatFullness(res.gorden.fullness)}×`);
+    if (res.valid && res.gorden.patternType === 'bermotif' && res.gorden.patternRepeatCm > 0) {
+      const matchLabel =
+        res.gorden.patternMatch === 'straight'
+          ? 'Straight Match (Sejajar)'
+          : res.gorden.patternMatch === 'half-drop'
+            ? 'Half-Drop Match (Selang-seling)'
+            : 'Railroaded (Horizontal)';
+      lines.push(
+        `Motif: Bermotif — ${matchLabel}, repeat ${formatDimension(res.gorden.patternRepeatCm)} cm`
+      );
+    }
     if (res.valid && res.gorden.mode === 'panel') {
-      lines.push(`Jumlah Panel: ${res.gorden.jumlahPanel} panel`);
+      const repeatInfo =
+        res.gorden.repeatCount > 0
+          ? ` (${res.gorden.repeatCount} repeat · ${formatDimension(res.gorden.adjustedCutHeightCm)} cm/panel)`
+          : '';
+      lines.push(`Jumlah Panel: ${res.gorden.jumlahPanel} panel${repeatInfo}`);
     }
     lines.push('');
     lines.push(

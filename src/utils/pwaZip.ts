@@ -136,6 +136,26 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       background: #fff; border-radius: 18px; max-width: 500px; width: 100%; padding: 18px;
       max-height: 90vh; overflow: auto;
     }
+    .info-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 19px; height: 19px; border-radius: 999px;
+      border: 1px solid #C6CFC9; background: #fff; color: var(--green);
+      font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 11px;
+      line-height: 1; padding: 0; margin-left: 5px; cursor: pointer; vertical-align: middle;
+    }
+    .info-btn:hover { background: var(--green); color: #fff; border-color: var(--green); }
+    .motif-box {
+      background: #FAFBF9; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px; margin-bottom: 10px;
+    }
+    .info-bullet {
+      background: #FAFBF9; border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 10px; margin-bottom: 7px; font-size: 12px;
+    }
+    .info-ex {
+      background: var(--gold-tint); border: 1px solid #E6D5AF; border-radius: 10px;
+      padding: 8px 10px; font-size: 12px; color: #5E4718; margin-top: 8px;
+    }
     footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px 0; }
   </style>
 </head>
@@ -259,6 +279,20 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     </div>
   </div>
 
+  <div id="info-modal" class="modal-bg hide" onclick="closeInfoModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+        <div>
+          <div id="info-title" style="font-family:Georgia,serif;font-size:19px;font-weight:700;color:var(--green);"></div>
+          <div id="info-sub" class="muted"></div>
+        </div>
+        <button class="btn btn-ghost" onclick="closeInfoModal()">Tutup</button>
+      </div>
+      <div id="info-body" style="font-size:13px;line-height:1.55;"></div>
+      <button class="btn btn-primary" style="margin-top:12px;" onclick="closeInfoModal()">Mengerti</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast hide"></div>
 
   <script>
@@ -288,7 +322,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     }
     function uid() { return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6); }
     function makeRoom() {
-      return { id: uid(), namaBidang: '', lebarCm: '', tinggiCm: '', jumlahUnit: 1, fabricWidthOption: 280, customFabricWidthCm: '', fullnessOption: 2.5, customFullness: '', vitraseFullness: '', sewingMethod: 'standar', hematAllowance: 15, includeVitrase: false, includeRel: false, includeTassel: false, hargaGordenPerMeter: '', hargaVitrasePerMeter: '', hargaRelPerMeter: '', hargaTasselPerPasang: '', includePemasangan: false, biayaPemasanganPerUnit: '' };
+      return { id: uid(), namaBidang: '', lebarCm: '', tinggiCm: '', jumlahUnit: 1, fabricWidthOption: 280, customFabricWidthCm: '', fullnessOption: 2.5, customFullness: '', vitraseFullness: '', patternType: 'polos', patternMatch: 'straight', patternRepeatCm: '', sewingMethod: 'standar', hematAllowance: 15, includeVitrase: false, includeRel: false, includeTassel: false, hargaGordenPerMeter: '', hargaVitrasePerMeter: '', hargaRelPerMeter: '', hargaTasselPerPasang: '', includePemasangan: false, biayaPemasanganPerUnit: '' };
     }
     function createProject() {
       return { id: uid(), estimateNumber: estNo(), createdAt: new Date().toISOString(), customer: { nama:'', whatsapp:'', lokasi:'', alamat:'', catatan:'' }, rooms: [makeRoom()] };
@@ -301,16 +335,34 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     function fmtD(iso) { try { return new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric'}).format(new Date(iso)); } catch { return iso; } }
     function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
-    function calcFabric(L, T, W, A, F, Q) {
+    function calcFabric(L, T, W, A, F, Q, pType, pMatch, pRepeat) {
       const needW = L * F, cutH = T + A;
-      if (L <= 0 || T <= 0 || W <= 0) return { valid:false, mode:'utuh', panels:0, perUnit:0, total:0, needW, cutH };
-      if (cutH < W) {
-        const perUnit = needW / 100;
-        return { valid:true, mode:'utuh', panels:1, perUnit, total:perUnit*Q, needW, cutH };
+      const pt = pType === 'bermotif' ? 'bermotif' : 'polos';
+      const pm = (pMatch === 'half-drop' || pMatch === 'railroaded') ? pMatch : 'straight';
+      const pr = (pt === 'bermotif' && pRepeat > 0) ? pRepeat : 0;
+      if (L <= 0 || T <= 0 || W <= 0) return { valid:false, mode:'utuh', panels:0, perUnit:0, total:0, needW, cutH, adjH:cutH, pt, pm, pr, rep:0, forced:false, waste:0 };
+      const isVertPat = pt === 'bermotif' && pr > 0 && (pm === 'straight' || pm === 'half-drop');
+      const forced = isVertPat && cutH < W;
+      const usePanel = isVertPat || cutH >= W;
+      if (!usePanel) {
+        const baseU = needW / 100;
+        if (pt === 'bermotif' && pr > 0 && pm === 'railroaded') {
+          const rep = Math.ceil(needW / pr);
+          const perUnit = (rep * pr) / 100;
+          return { valid:true, mode:'utuh', panels:1, perUnit, total:perUnit*Q, needW, cutH, adjH:cutH, pt, pm, pr, rep, forced:false, waste:Math.max(0, perUnit-baseU) };
+        }
+        return { valid:true, mode:'utuh', panels:1, perUnit:baseU, total:baseU*Q, needW, cutH, adjH:cutH, pt, pm, pr, rep:0, forced:false, waste:0 };
       }
       const panels = Math.ceil(needW / W);
-      const perUnit = panels * (cutH / 100);
-      return { valid:true, mode:'panel', panels, perUnit, total:perUnit*Q, needW, cutH };
+      const baseU = panels * (cutH / 100);
+      if (pt === 'bermotif' && pr > 0) {
+        const baseRep = Math.ceil(cutH / pr);
+        const rep = pm === 'half-drop' ? baseRep + 1 : baseRep;
+        const adjH = rep * pr;
+        const perUnit = panels * (adjH / 100);
+        return { valid:true, mode:'panel', panels, perUnit, total:perUnit*Q, needW, cutH, adjH, pt, pm, pr, rep, forced, waste:Math.max(0, perUnit-baseU) };
+      }
+      return { valid:true, mode:'panel', panels, perUnit:baseU, total:baseU*Q, needW, cutH, adjH:cutH, pt, pm, pr, rep:0, forced:false, waste:0 };
     }
 
     function calcRoom(r, idx) {
@@ -320,8 +372,11 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       const A = r.sewingMethod === 'standar' ? ${STANDARD_ALLOWANCE} : Number(r.hematAllowance);
       const fG = r.fullnessOption === 'custom' ? (pNum(r.customFullness) || FULLNESS) : (Number(r.fullnessOption) > 0 ? Number(r.fullnessOption) : FULLNESS);
       const fV = pNum(r.vitraseFullness) || VITRASE_FULLNESS;
-      const g = calcFabric(L, T, W, A, fG, Q);
-      const v = calcFabric(L, T, W, A, fV, Q);
+      const pType = r.patternType === 'bermotif' ? 'bermotif' : 'polos';
+      const pMatch = (r.patternMatch === 'half-drop' || r.patternMatch === 'railroaded') ? r.patternMatch : 'straight';
+      const pRep = pNum(r.patternRepeatCm);
+      const g = calcFabric(L, T, W, A, fG, Q, pType, pMatch, pRep);
+      const v = calcFabric(L, T, W, A, fV, Q, 'polos', 'straight', 0);
       const hG = pRp(r.hargaGordenPerMeter, pricing.gordenPerMeter);
       const hV = pRp(r.hargaVitrasePerMeter, pricing.vitrasePerMeter);
       const hR = pRp(r.hargaRelPerMeter, pricing.relPerMeter);
@@ -373,6 +428,20 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
           var isAct = Number(r.hematAllowance) === a;
           return '<button class="chip gold ' + (isAct ? 'active' : '') + '" data-idx="' + i + '" data-val="' + a + '" onclick="onHematClick(this)">' + a + ' cm</button>';
         }).join('');
+        const curPat = r.patternType === 'bermotif' ? 'bermotif' : 'polos';
+        const curMat = (r.patternMatch === 'half-drop' || r.patternMatch === 'railroaded') ? r.patternMatch : 'straight';
+        const matchBtns = [
+          { v: 'straight', l: 'Straight' },
+          { v: 'half-drop', l: 'Half-Drop' },
+          { v: 'railroaded', l: 'Railroaded' }
+        ].map(function(m) {
+          return '<button class="chip ' + (curMat === m.v ? 'active' : '') + '" data-idx="' + i + '" data-val="' + m.v + '" onclick="onMatchClick(this)">' + m.l + '</button>';
+        }).join('');
+        const repHint = curMat === 'railroaded'
+          ? 'Isi repeat horizontal (R_H). Jika T+A < lebar kain, panjang dibulatkan ke kelipatan R_H.'
+          : (curMat === 'half-drop'
+            ? 'Isi repeat vertikal (R_V). Sistem menambahkan +1 repeat per panel untuk keamanan.'
+            : 'Isi repeat vertikal (R_V). Kain dipotong panel vertikal agar arah motif tetap tegak.');
         return '<article class="card" id="room-card-'+i+'"><div class="card-hd"><input type="text" value="'+esc(r.namaBidang)+'" placeholder="Bidang '+(i+1)+'" style="border:0;background:transparent;padding:0;font-weight:700;min-height:36px;" data-idx="'+i+'" oninput="setRoomField(this, 0)" />'+
           '<div style="display:flex;gap:6px;"><button class="btn btn-ghost" onclick="dupRoom('+i+')">Duplikat</button><button class="btn btn-danger" '+(state.rooms.length<=1?'disabled':'')+' onclick="delRoom('+i+')">Hapus</button></div></div>'+
           '<div class="card-bd">'+
@@ -383,9 +452,17 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
           '</div>'+
           '<label class="lbl">Lebar Kain (cm)</label><div class="grid5" style="margin-bottom:10px;">'+widths+'</div>'+
           (r.fabricWidthOption==='custom' ? '<div style="margin-bottom:10px;"><label class="lbl">Lebar Kain Custom (cm)</label><input class="num" type="text" inputmode="decimal" value="'+esc(r.customFabricWidthCm)+'" data-idx="'+i+'" oninput="setRoomField(this, 4)" /></div>' : '')+
-          '<label class="lbl">Fullness Gorden (Standar 2,5×) · Aktif <span id="f-lbl-'+i+'">'+fmtF(res.fG)+'</span>×</label><div class="grid4" style="margin-bottom:10px;">'+fOpts+'</div>'+
+          '<label class="lbl">Fullness Gorden (Standar 2,5×) · Aktif <span id="f-lbl-'+i+'">'+fmtF(res.fG)+'</span>×<button type="button" class="info-btn" data-topic="fullness" onclick="openInfoModal(this)" aria-label="Penjelasan Fullness">i</button></label><div class="grid4" style="margin-bottom:10px;">'+fOpts+'</div>'+
           (r.fullnessOption==='custom' ? '<div style="margin-bottom:10px;"><label class="lbl">Rasio Fullness Custom (contoh: 1,8 atau 2,8)</label><input class="num" type="text" inputmode="decimal" value="'+esc(r.customFullness||'')+'" placeholder="2,5" data-idx="'+i+'" oninput="setRoomField(this, 10)" /></div>' : '')+
-          '<label class="lbl">Metode Jahit</label><div class="grid2" style="margin-bottom:10px;">'+
+          '<label class="lbl">Motif Kain<button type="button" class="info-btn" data-topic="patternType" onclick="openInfoModal(this)" aria-label="Penjelasan Motif Kain">i</button></label><div class="grid2" style="margin-bottom:10px;">'+
+            '<button class="chip '+(curPat==='polos'?'active':'')+'" data-idx="'+i+'" data-val="polos" onclick="onPatternClick(this)">Polos</button>'+
+            '<button class="chip '+(curPat==='bermotif'?'active':'')+'" data-idx="'+i+'" data-val="bermotif" onclick="onPatternClick(this)">Bermotif</button>'+
+          '</div>'+
+          (curPat==='bermotif' ? '<div class="motif-box">'+
+            '<label class="lbl">Jenis Sambungan<button type="button" class="info-btn" data-topic="patternMatch" onclick="openInfoModal(this)" aria-label="Penjelasan Jenis Sambungan">i</button></label><div class="grid3" style="margin-bottom:10px;">'+matchBtns+'</div>'+
+            '<label class="lbl">Pattern Repeat (cm)<button type="button" class="info-btn" data-topic="patternRepeat" onclick="openInfoModal(this)" aria-label="Penjelasan Pattern Repeat">i</button></label><input class="num" type="text" inputmode="decimal" value="'+esc(r.patternRepeatCm||'')+'" placeholder="Contoh: 64" data-idx="'+i+'" oninput="setRoomField(this, 12)" />'+
+            '<p class="muted" style="margin:6px 0 0;">'+repHint+'</p></div>' : '')+
+          '<label class="lbl">Metode Jahit<button type="button" class="info-btn" data-topic="sewing" onclick="openInfoModal(this)" aria-label="Penjelasan Metode Jahit">i</button></label><div class="grid2" style="margin-bottom:10px;">'+
             '<button class="chip '+(r.sewingMethod==='standar'?'active':'')+'" data-idx="'+i+'" data-val="standar" onclick="onMethodClick(this)">Standar (30 cm)</button>'+
             '<button class="chip '+(r.sewingMethod==='hemat'?'active':'')+'" data-idx="'+i+'" data-val="hemat" onclick="onMethodClick(this)">Hemat Kain</button>'+
           '</div>'+
@@ -409,8 +486,13 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
 
     function buildRoomSummaryHtml(res) {
       if (!res.g.valid) return '<p class="muted" style="margin-top:10px;">Isi lebar &amp; tinggi jadi gorden untuk melihat rincian.</p>';
+      var repTag = (res.g.pt === 'bermotif' && res.g.rep > 0) ? (' · ' + res.g.rep + ' rep') : '';
+      var wasteNote = (res.g.pt === 'bermotif' && res.g.waste > 0.001)
+        ? '<div class="muted" style="color:#7D6124;font-size:11px;padding-bottom:6px;">' + (res.g.forced ? 'Dipotong vertikal agar motif tegak · ' : '') + 'Selisih sambung motif +' + fmtM(res.g.waste) + ' m/unit' + (res.g.pm === 'half-drop' ? ' (termasuk +1 repeat half-drop)' : '') + '</div>'
+        : '';
       return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">'+
-        '<div class="row"><span>Gorden ('+(res.g.mode==='panel'?res.g.panels+' panel':'utuh')+' · '+fmtM(res.g.perUnit)+' m/unit · '+fmtRp(res.hG)+'/m)</span><strong class="num">'+fmtRp(res.bG*res.Q)+'</strong></div>'+
+        '<div class="row"><span>Gorden ('+(res.g.mode==='panel'?res.g.panels+' panel':'utuh')+repTag+' · '+fmtM(res.g.perUnit)+' m/unit · '+fmtRp(res.hG)+'/m)</span><strong class="num">'+fmtRp(res.bG*res.Q)+'</strong></div>'+
+        wasteNote+
         (res.incV?'<div class="row"><span>Vitrase ('+fmtM(res.v.perUnit)+' m/unit · '+fmtRp(res.hV)+'/m)</span><strong class="num">'+fmtRp(res.bV*res.Q)+'</strong></div>':'')+
         (res.incR?'<div class="row"><span>Rel / Tiang ('+fmtM(res.relM)+' m/unit · '+fmtRp(res.hR)+'/m)</span><strong class="num">'+fmtRp(res.bR*res.Q)+'</strong></div>':'')+
         (res.incT?'<div class="row"><span>Tassel &amp; Hook ('+res.Q+' psg × '+fmtRp(res.hT)+')</span><strong class="num">'+fmtRp(res.bT*res.Q)+'</strong></div>':'')+
@@ -465,9 +547,19 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       state.rooms[i].sewingMethod = el.dataset.val;
       persistDraft(); renderRooms();
     }
+    function onPatternClick(el) {
+      var i = Number(el.dataset.idx);
+      state.rooms[i].patternType = el.dataset.val;
+      persistDraft(); renderRooms();
+    }
+    function onMatchClick(el) {
+      var i = Number(el.dataset.idx);
+      state.rooms[i].patternMatch = el.dataset.val;
+      persistDraft(); renderRooms();
+    }
     function setRoomField(el, field) {
       var i = Number(el.dataset.idx);
-      var keys = ['namaBidang', 'lebarCm', 'tinggiCm', 'jumlahUnit', 'customFabricWidthCm', 'hargaGordenPerMeter', 'hargaVitrasePerMeter', 'hargaRelPerMeter', 'hargaTasselPerPasang', 'biayaPemasanganPerUnit', 'customFullness', 'vitraseFullness'];
+      var keys = ['namaBidang', 'lebarCm', 'tinggiCm', 'jumlahUnit', 'customFabricWidthCm', 'hargaGordenPerMeter', 'hargaVitrasePerMeter', 'hargaRelPerMeter', 'hargaTasselPerPasang', 'biayaPemasanganPerUnit', 'customFullness', 'vitraseFullness', 'patternRepeatCm'];
       var k = keys[field];
       state.rooms[i][k] = k === 'jumlahUnit' ? Math.max(1, parseInt(el.value, 10) || 1) : el.value;
       persistDraft(); updateOutputsOnly();
@@ -506,7 +598,14 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
         lines.push('Lebar Kain: '+res.W+' cm');
         lines.push('Metode: '+(res.method==='standar'?'Standar (toleransi 30 cm)':'Hemat Kain (toleransi '+res.A+' cm)'));
         lines.push('Fullness: '+fmtF(res.fG)+'×');
-        if (res.g.valid && res.g.mode==='panel') lines.push('Jumlah Panel: '+res.g.panels+' panel');
+        if (res.g.valid && res.g.pt==='bermotif' && res.g.pr>0) {
+          var mLbl = res.g.pm==='straight' ? 'Straight Match (Sejajar)' : (res.g.pm==='half-drop' ? 'Half-Drop Match (Selang-seling)' : 'Railroaded (Horizontal)');
+          lines.push('Motif: Bermotif — '+mLbl+', repeat '+res.g.pr+' cm');
+        }
+        if (res.g.valid && res.g.mode==='panel') {
+          var rInfo = res.g.rep>0 ? (' ('+res.g.rep+' repeat · '+res.g.adjH+' cm/panel)') : '';
+          lines.push('Jumlah Panel: '+res.g.panels+' panel'+rInfo);
+        }
         lines.push('');
         lines.push('• Gorden Kain: '+fmtM(res.g.perUnit)+' mtr/unit (@ '+fmtRp(res.hG)+') = '+fmtRp(res.bG));
         if (res.incV) lines.push('• Vitrase: '+fmtM(res.v.perUnit)+' mtr/unit (@ '+fmtRp(res.hV)+(Math.abs(res.fV-VITRASE_FULLNESS)>1e-6?' · fullness '+fmtF(res.fV)+'×':'')+') = '+fmtRp(res.bV));
@@ -531,6 +630,72 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     }
     function closeWaModal() { document.getElementById('wa-modal').classList.add('hide'); }
     function copyWa() { navigator.clipboard.writeText(buildWaText()).then(()=>toast('Pesan disalin.')).catch(()=>toast('Salin manual dari kotak pratinjau.')); }
+
+    const INFO_TOPICS = {
+      fullness: {
+        t: 'Fullness Gorden (Kerutan)',
+        s: 'Rasio lebar kain terhadap lebar bidang jendela',
+        p: ['Fullness menentukan kerapatan gelombang lipatan gorden. Standar Harmony Interior adalah 2,5× (contoh: lebar 200 cm → kebutuhan lebar 500 cm).'],
+        b: [
+          ['2,0× (Ringkas)', 'Lipatan lebih landai, cocok untuk vitrase atau desain minimalis.'],
+          ['2,5× (Standar Harmony)', 'Proporsi gelombang rapi untuk sebagian besar gorden kain.'],
+          ['3,0× (Penuh / Mewah)', 'Kerutan rapat untuk ruang tamu besar atau hotel.']
+        ]
+      },
+      sewing: {
+        t: 'Metode Jahit & Toleransi',
+        s: 'Tambahan tinggi kain untuk lipatan atas & bawah',
+        p: ['Tinggi potong ditambah toleransi (A) untuk lipatan kepala atas dan kelim pemberat bawah.'],
+        b: [
+          ['Standar · 30 cm', 'Toleransi tetap 30 cm untuk lipatan bawah lebar & cadangan lantai.'],
+          ['Hemat Kain (10–25 cm)', 'Pemberat bawah memakai sisa potongan utama tanpa menambah meter kain.']
+        ]
+      },
+      patternType: {
+        t: 'Motif Kain',
+        s: 'Perbedaan hitung kain polos dan bermotif',
+        p: ['Pada kain bermotif, motif tidak boleh terpotong di sambungan panel maupun tepi atas/bawah sehingga panjang potong dibulatkan ke kelipatan repeat.'],
+        b: [
+          ['Polos', 'Perhitungan standar tanpa pembulatan repeat motif.'],
+          ['Bermotif', 'Wajib memilih jenis sambungan & mengisi Pattern Repeat (cm).']
+        ]
+      },
+      patternMatch: {
+        t: 'Jenis Sambungan Motif',
+        s: 'Cara motif bertemu antar panel bersebelahan',
+        p: ['Cek label sampel kain (Straight, Half-Drop, atau Railroaded) untuk menghindari kekurangan bahan saat produksi.'],
+        svg: '<div class="info-bullet" style="text-align:center;"><svg viewBox="0 0 264 62" style="width:100%;height:auto;" role="img" aria-label="Perbandingan Straight, Half-Drop, dan Railroaded"><rect x="2" y="2" width="36" height="44" fill="#eef3ef" stroke="#11402C"/><rect x="40" y="2" width="36" height="44" fill="#eef3ef" stroke="#11402C"/><line x1="0" y1="16" x2="78" y2="16" stroke="#B89242" stroke-dasharray="2 2"/><polygon points="20,10 26,16 20,22 14,16" fill="#11402C"/><polygon points="58,10 64,16 58,22 52,16" fill="#11402C"/><polygon points="20,28 26,34 20,40 14,34" fill="#11402C"/><polygon points="58,28 64,34 58,40 52,34" fill="#11402C"/><text x="39" y="57" text-anchor="middle" font-size="9" fill="#11402C" font-weight="700">Straight</text><rect x="94" y="2" width="36" height="44" fill="#eef3ef" stroke="#11402C"/><rect x="132" y="2" width="36" height="44" fill="#eef3ef" stroke="#11402C"/><line x1="112" y1="16" x2="150" y2="25" stroke="#B89242" stroke-dasharray="2 2"/><polygon points="112,10 118,16 112,22 106,16" fill="#11402C"/><polygon points="150,19 156,25 150,31 144,25" fill="#B89242"/><polygon points="112,28 118,34 112,40 106,34" fill="#11402C"/><text x="131" y="57" text-anchor="middle" font-size="9" fill="#11402C" font-weight="700">Half-Drop</text><rect x="186" y="6" width="76" height="36" fill="#eef3ef" stroke="#11402C"/><polygon points="202,18 208,24 202,30 196,24" fill="#11402C"/><polygon points="224,18 230,24 224,30 218,24" fill="#11402C"/><polygon points="246,18 252,24 246,30 240,24" fill="#11402C"/><text x="224" y="57" text-anchor="middle" font-size="9" fill="#11402C" font-weight="700">Railroaded</text></svg></div>',
+        b: [
+          ['Straight Match (Sejajar)', 'Motif kiri-kanan sejajar lurus. Dipotong vertikal (panel) dengan pembulatan ke repeat vertikal.'],
+          ['Half-Drop (Selang-seling)', 'Motif bergeser setengah repeat. Sistem menambah +1 repeat penuh per panel untuk keamanan pemesanan.'],
+          ['Railroaded (Horizontal)', 'Motif memanjang menyamping. Jika T+A < lebar kain, tetap utuh horizontal dan dibulatkan ke repeat horizontal.']
+        ],
+        ex: 'Contoh T=220, A=25, Repeat=64 cm: Straight = 4 repeat (256 cm/panel). Half-Drop aman = 5 repeat (320 cm/panel).'
+      },
+      patternRepeat: {
+        t: 'Pattern Repeat (cm)',
+        s: 'Jarak pengulangan satu siklus motif',
+        p: ['Angka ini tertulis di hangtag/katalog kain. Jika tidak ada, ukur dengan meteran dari satu titik motif ke titik motif identik berikutnya.'],
+        b: [
+          ['Straight & Half-Drop', 'Masukkan repeat vertikal (R_V) dari atas ke bawah gorden.'],
+          ['Railroaded', 'Masukkan repeat horizontal (R_H) menyamping mengikuti lebar gorden.']
+        ],
+        ex: 'Contoh T+A = 245 cm, Repeat = 64 cm → ceil(245 ÷ 64) = 4 repeat → 256 cm/panel.'
+      }
+    };
+    function openInfoModal(el) {
+      var d = INFO_TOPICS[el.dataset.topic];
+      if (!d) return;
+      document.getElementById('info-title').textContent = d.t;
+      document.getElementById('info-sub').textContent = d.s;
+      var html = d.p.map(function(x){ return '<p style="margin:0 0 8px;">'+esc(x)+'</p>'; }).join('');
+      if (d.svg) html += d.svg;
+      if (d.b) html += d.b.map(function(it){ return '<div class="info-bullet"><strong style="color:var(--green);">'+esc(it[0])+'</strong><div class="muted" style="margin-top:2px;">'+esc(it[1])+'</div></div>'; }).join('');
+      if (d.ex) html += '<div class="info-ex"><strong>Contoh:</strong> '+esc(d.ex)+'</div>';
+      document.getElementById('info-body').innerHTML = html;
+      document.getElementById('info-modal').classList.remove('hide');
+    }
+    function closeInfoModal() { document.getElementById('info-modal').classList.add('hide'); }
 
     function saveCurrentProject() {
       let total=0, totalU=0, totalM=0;
