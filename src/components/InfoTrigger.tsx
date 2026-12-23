@@ -7,7 +7,9 @@ export type InfoTopic =
   | 'sewing'
   | 'patternType'
   | 'patternMatch'
-  | 'patternRepeat';
+  | 'patternRepeat'
+  | 'headingStyle'
+  | 'openingType';
 
 interface TopicContent {
   title: string;
@@ -90,6 +92,30 @@ const TOPIC_MAP: Record<InfoTopic, TopicContent> = {
     ],
     example:
       'Contoh: jika bunga besar berulang setiap 64 cm, isi 64. Jika T + A = 245 cm, ceil(245 ÷ 64) = 4 repeat → 4 × 64 = 256 cm per panel.',
+  },
+  headingStyle: {
+    title: 'Model Kepala / Jahitan',
+    subtitle: 'Jenis lipatan atas gorden & kesesuaian rel',
+    paragraphs: [
+      'Model kepala gorden memengaruhi tampilan gelombang lipatan, jenis rel/tiang yang dibutuhkan, serta catatan kerja untuk tim jahit.',
+    ],
+    bullets: [
+      { label: 'Smokering (Eyelet)', desc: 'Ring lubang di bagian atas kain. Menggunakan rel pipa bundar dan mudah digeser.' },
+      { label: 'Lipit / Plisket (Pinch Pleat)', desc: 'Lipatan cubit rapi dengan kawat S/hook. Cocok untuk rel kotak (track) maupun box plafon.' },
+      { label: 'S-Fold (Ripple Fold)', desc: 'Gelombang simetris berbentuk huruf S yang modern dan mewah. Memakai rel & pita khusus ripple.' },
+      { label: 'Cantol / Hook', desc: 'Model pita polos dengan pengait biasa, praktis untuk anggaran ekonomis atau vitrase.' },
+    ],
+  },
+  openingType: {
+    title: 'Tipe Bukaan & Penyesuaian Tassel',
+    subtitle: 'Arah tarik gorden saat dibuka & jumlah pengikat',
+    paragraphs: [
+      'Menentukan tipe bukaan sejak survei membantu tim jahit membagi panel serta mencegah kelebihan pembelian tassel dan hook.',
+    ],
+    bullets: [
+      { label: 'Belah Tengah (Center Open)', desc: 'Gorden membuka ke sisi kiri dan kanan. Tassel & Hook otomatis dihitung 1 pasang (2 pcs) per unit.' },
+      { label: 'Satu Arah (Tarik Kiri / Kanan)', desc: 'Seluruh kain ditarik ke satu sisi saja (cocok untuk pintu sempit atau sudut dinding). Tassel & Hook otomatis dihitung 1 pcs (½ pasang) per unit.' },
+    ],
   },
 };
 

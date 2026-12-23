@@ -4,6 +4,8 @@ export type FullnessOption = 2 | 2.5 | 3 | 'custom';
 export type HematAllowance = 10 | 15 | 20 | 25;
 export type FabricPatternType = 'polos' | 'bermotif';
 export type PatternMatchType = 'straight' | 'half-drop' | 'railroaded';
+export type HeadingStyle = 'smokering' | 'plisket' | 's-fold' | 'hook';
+export type OpeningType = 'center' | 'one-way-left' | 'one-way-right';
 
 export interface CustomerInfo {
   nama: string;
@@ -21,12 +23,18 @@ export interface CurtainRoom {
   jumlahUnit: number;
   fabricWidthOption: FabricWidthOption;
   customFabricWidthCm: string;
+  vitraseWidthOption?: FabricWidthOption;
+  vitraseCustomWidthCm?: string;
   fullnessOption?: FullnessOption;
   customFullness?: string;
   vitraseFullness?: string;
   patternType?: FabricPatternType;
   patternMatch?: PatternMatchType;
   patternRepeatCm?: string;
+  headingStyle?: HeadingStyle;
+  openingType?: OpeningType;
+  fabricCode?: string;
+  vitraseCode?: string;
   sewingMethod: SewingMethod;
   hematAllowance: HematAllowance;
   includeVitrase: boolean;
@@ -71,6 +79,11 @@ export interface RoomCalculationResult {
   tinggiCm: number;
   jumlahUnit: number;
   lebarKainCm: number;
+  vitraseLebarKainCm: number;
+  headingStyle: HeadingStyle;
+  openingType: OpeningType;
+  fabricCode: string;
+  vitraseCode: string;
   sewingMethod: SewingMethod;
   toleransiCm: number;
   gorden: FabricCalculationDetail;
@@ -90,7 +103,9 @@ export interface RoomCalculationResult {
   biayaRelTotal: number;
   includeTassel: boolean;
   hargaTasselPerPasang: number;
+  tasselIsOneWay: boolean;
   tasselTotalPasang: number;
+  tasselTotalPcs: number;
   biayaTasselPerUnit: number;
   biayaTasselTotal: number;
   includePemasangan: boolean;

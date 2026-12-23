@@ -63,6 +63,12 @@ export function HistoryView({
             className="w-full min-h-[46px] rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] pl-10 pr-4 text-sm text-[#18211C] placeholder:text-[#8E9A93] focus:bg-white focus:border-[#11402C]"
           />
         </div>
+
+        {history.length >= MAX_HISTORY_PROJECTS - 5 && (
+          <div className="rounded-xl bg-[#F7F1E2] border border-[#E6D5AF] px-3.5 py-2.5 text-xs text-[#5E4718] leading-relaxed">
+            Kapasitas riwayat hampir penuh ({history.length}/{MAX_HISTORY_PROJECTS}). Buka tab <strong>Tarif &amp; PWA</strong> untuk mengunduh <strong>Export JSON</strong> sebagai arsip cadangan.
+          </div>
+        )}
       </div>
 
       {filtered.length === 0 ? (

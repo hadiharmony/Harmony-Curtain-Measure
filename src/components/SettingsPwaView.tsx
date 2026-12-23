@@ -1,14 +1,16 @@
-import { CheckCircle2, Download, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, Download, FileDown, RotateCcw, Upload } from 'lucide-react';
+import { ChangeEvent, useRef, useState } from 'react';
 import {
   APP_INFO,
   DEFAULT_PRICING,
   FULLNESS_STANDARD,
+  MAX_HISTORY_PROJECTS,
   PricingConfig,
   RAIL_EXTRA_CM,
   STANDARD_ALLOWANCE,
   VITRASE_FULLNESS_STANDARD,
 } from '../config/pricing';
+import { ProjectEstimate } from '../types/curtain';
 import {
   calculateFabricNeeds,
   formatMeter,
@@ -17,22 +19,28 @@ import {
   MANDATORY_TEST_CASES,
 } from '../utils/calculator';
 import { downloadPwaZipPackage } from '../utils/pwaZip';
+import { exportBackupJson, importBackupJson } from '../utils/storage';
 import { PWAInstallButton, PWAInstallState } from './PWAInstallButton';
 
 interface SettingsPwaViewProps {
   pricing: PricingConfig;
+  history: ProjectEstimate[];
   onUpdatePricing: (next: PricingConfig) => void;
+  onRestoreBackup: (history: ProjectEstimate[], pricing: PricingConfig) => void;
   onNotify: (msg: string) => void;
   pwaState?: PWAInstallState;
 }
 
 export function SettingsPwaView({
   pricing,
+  history,
   onUpdatePricing,
+  onRestoreBackup,
   onNotify,
   pwaState,
 }: SettingsPwaViewProps) {
   const [downloading, setDownloading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handlePriceInput = (key: keyof PricingConfig, raw: string) => {
     const cleaned = raw.replace(/\D/g, '');
@@ -54,6 +62,31 @@ export function SettingsPwaView({
       onNotify('Gagal membuat paket ZIP. Silakan coba kembali.');
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handleExportBackup = () => {
+    try {
+      exportBackupJson(pricing, history);
+      onNotify(`Backup JSON berhasil diunduh (${history.length} proyek).`);
+    } catch {
+      onNotify('Gagal membuat file backup. Silakan coba kembali.');
+    }
+  };
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = importBackupJson(text, history, pricing);
+      if (result.ok) {
+        onRestoreBackup(result.history, result.pricing);
+      }
+      onNotify(result.message);
+    } catch {
+      onNotify('Gagal membaca file backup JSON.');
     }
   };
 
@@ -203,6 +236,59 @@ export function SettingsPwaView({
               index.html · manifest.json · sw.js · icon-192.png · icon-512.png · icon-maskable-512.png · apple-touch-icon.png · PANDUAN-INSTALASI.txt
             </p>
           </div>
+        </section>
+
+        {/* Backup & Restore Data */}
+        <section className="rounded-2xl bg-white border border-[#E2E6E2] p-4 sm:p-5 space-y-3.5">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-[#18211C]">
+                Backup &amp; Restore Data
+              </h2>
+              <p className="text-xs text-[#5A6760] mt-0.5 leading-relaxed">
+                Simpan riwayat &amp; tarif dasar ke file JSON agar aman saat ganti HP atau bersihkan cache browser.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-[#11402C] tabular-nums shrink-0">
+              {history.length}/{MAX_HISTORY_PROJECTS}
+            </span>
+          </div>
+
+          {history.length >= MAX_HISTORY_PROJECTS - 5 && (
+            <div className="rounded-xl bg-[#F7F1E2] border border-[#E6D5AF] px-3.5 py-2.5 text-xs text-[#5E4718] leading-relaxed">
+              Riwayat hampir penuh ({history.length} dari {MAX_HISTORY_PROJECTS} proyek). Unduh backup JSON agar proyek lama tidak tergeser saat menyimpan proyek baru.
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              className="min-h-[46px] px-3 rounded-xl bg-[#11402C] hover:bg-[#0B2A1D] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FileDown className="w-4 h-4" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="min-h-[46px] px-3 rounded-xl border border-[#11402C] text-[#11402C] hover:bg-[#11402C]/5 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Upload className="w-4 h-4" />
+              Import JSON
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportFile}
+              className="hidden"
+              aria-label="Pilih file backup JSON"
+            />
+          </div>
+          <p className="text-[11px] text-[#8E9A93] leading-relaxed">
+            Saat import, proyek baru akan digabungkan dengan riwayat yang sudah ada (tanpa menghapus data lama yang berbeda ID).
+          </p>
         </section>
 
         <section className="rounded-2xl bg-white border border-[#E2E6E2] p-4 sm:p-5 space-y-2.5 text-xs text-[#5A6760]">

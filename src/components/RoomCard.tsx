@@ -7,13 +7,16 @@ import {
   RAIL_EXTRA_CM,
   STANDARD_ALLOWANCE,
   VITRASE_FULLNESS_STANDARD,
+  VITRASE_WIDTH_DEFAULT,
 } from '../config/pricing';
 import {
   CurtainRoom,
   FabricPatternType,
   FabricWidthOption,
   FullnessOption,
+  HeadingStyle,
   HematAllowance,
+  OpeningType,
   PatternMatchType,
   RoomCalculationResult,
 } from '../types/curtain';
@@ -483,9 +486,101 @@ export function RoomCard({
           )}
         </div>
 
-        {/* Gorden Fabric Unit Price */}
-        <div className="pt-1 border-t border-[#EEF1EE]">
-          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        {/* Heading Style & Opening Type */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-2">
+              <span>Model Kepala / Jahitan</span>
+              <InfoTrigger topic="headingStyle" />
+            </span>
+            <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Model kepala gorden">
+              {([
+                { value: 'smokering', label: 'Smokering' },
+                { value: 'plisket', label: 'Lipit / Plisket' },
+                { value: 's-fold', label: 'S-Fold' },
+                { value: 'hook', label: 'Cantol / Hook' },
+              ] as { value: HeadingStyle; label: string }[]).map((opt) => {
+                const active = (room.headingStyle ?? 'smokering') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onUpdate({ ...room, headingStyle: opt.value })}
+                    className={`min-h-[42px] px-2 rounded-xl text-xs font-medium transition-colors border cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#11402C] text-white border-[#11402C]'
+                        : 'bg-[#FAFBF9] text-[#18211C] border-[#DCE1DD] hover:border-[#11402C]/40'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6760] mb-2">
+              <span>Tipe Bukaan</span>
+              <InfoTrigger topic="openingType" />
+            </span>
+            <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Tipe bukaan gorden">
+              {([
+                { value: 'center', label: 'Belah Tengah', sub: '2 sisi' },
+                { value: 'one-way-left', label: 'Tarik Kiri', sub: '1 arah' },
+                { value: 'one-way-right', label: 'Tarik Kanan', sub: '1 arah' },
+              ] as { value: OpeningType; label: string; sub: string }[]).map((opt) => {
+                const active = (room.openingType ?? 'center') === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onUpdate({ ...room, openingType: opt.value })}
+                    className={`min-h-[42px] px-1.5 py-1.5 rounded-xl text-center transition-colors border cursor-pointer ${
+                      active
+                        ? 'bg-[#11402C] text-white border-[#11402C]'
+                        : 'bg-[#FAFBF9] text-[#18211C] border-[#DCE1DD] hover:border-[#11402C]/40'
+                    }`}
+                  >
+                    <span className="block text-[11px] font-semibold leading-tight">{opt.label}</span>
+                    <span
+                      className={`block text-[10px] leading-tight mt-0.5 ${
+                        active ? 'text-white/80' : 'text-[#5A6760]'
+                      }`}
+                    >
+                      {opt.sub}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Gorden Fabric Code & Unit Price */}
+        <div className="pt-1 border-t border-[#EEF1EE] space-y-3">
+          <div className="pt-2">
+            <label
+              htmlFor={`kode-gorden-${room.id}`}
+              className="block text-xs font-medium text-[#5A6760] mb-1"
+            >
+              Kode / Nama &amp; Warna Kain Gorden (opsional)
+            </label>
+            <input
+              id={`kode-gorden-${room.id}`}
+              type="text"
+              value={room.fabricCode || ''}
+              onChange={(e) => onUpdate({ ...room, fabricCode: e.target.value })}
+              placeholder="Contoh: Blackout Linen BL-04 Grey"
+              className="w-full min-h-[44px] rounded-xl border border-[#DCE1DD] bg-[#FAFBF9] px-3.5 text-sm text-[#18211C] placeholder:text-[#8E9A93] focus:bg-white focus:border-[#11402C] transition-colors"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <label
                 htmlFor={`harga-gorden-${room.id}`}
@@ -535,7 +630,7 @@ export function RoomCard({
                     Vitrase Lapis Dalam
                   </span>
                   <span className="block text-xs text-[#5A6760] tabular-nums">
-                    Fullness {formatFullness(result.vitrase.fullness)}× · {formatRupiah(result.hargaVitrasePerMeter)}/m
+                    Lebar {formatDimension(result.vitraseLebarKainCm)} cm · Fullness {formatFullness(result.vitrase.fullness)}× · {formatRupiah(result.hargaVitrasePerMeter)}/m
                   </span>
                 </span>
               </span>
@@ -546,49 +641,108 @@ export function RoomCard({
               )}
             </label>
             {room.includeVitrase && (
-              <div className="px-3 pb-3 pl-11 grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-slide-up">
+              <div className="px-3 pb-3 pl-11 space-y-2.5 animate-slide-up">
                 <div>
-                  <label
-                    htmlFor={`harga-vitrase-${room.id}`}
-                    className="block text-[11px] font-medium text-[#5A6760] mb-1"
-                  >
-                    Harga Vitrase / meter
-                  </label>
-                  <div className="relative w-full">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#5A6760]">
-                      Rp
-                    </span>
-                    <input
-                      id={`harga-vitrase-${room.id}`}
-                      type="text"
-                      inputMode="numeric"
-                      value={formatDigitsForInput(room.hargaVitrasePerMeter)}
-                      onChange={(e) => handlePriceField('hargaVitrasePerMeter', e.target.value)}
-                      placeholder={new Intl.NumberFormat('id-ID').format(pricing.vitrasePerMeter)}
-                      className="w-full min-h-[42px] rounded-xl border border-[#DCE1DD] bg-white pl-9 pr-3 text-sm font-mono font-medium tabular-nums text-[#18211C] placeholder:text-[#8E9A93] focus:border-[#11402C]"
-                    />
+                  <span className="block text-[11px] font-medium text-[#5A6760] mb-1">
+                    Lebar Kain Vitrase (cm)
+                  </span>
+                  <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label="Lebar kain vitrase">
+                    {([...FABRIC_WIDTH_PRESETS, 'custom'] as FabricWidthOption[]).map((opt) => {
+                      const currentVitW: FabricWidthOption =
+                        room.vitraseWidthOption ?? VITRASE_WIDTH_DEFAULT;
+                      const active = currentVitW === opt;
+                      return (
+                        <button
+                          key={String(opt)}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => onUpdate({ ...room, vitraseWidthOption: opt })}
+                          className={`min-h-[38px] rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer border ${
+                            active
+                              ? 'bg-[#11402C] text-white border-[#11402C]'
+                              : 'bg-white text-[#18211C] border-[#DCE1DD] hover:border-[#11402C]/40'
+                          } ${opt === 'custom' ? '' : 'font-mono tabular-nums'}`}
+                        >
+                          {opt === 'custom' ? 'Custom' : opt}
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-                <div>
-                  <label
-                    htmlFor={`fullness-vitrase-${room.id}`}
-                    className="block text-[11px] font-medium text-[#5A6760] mb-1"
-                  >
-                    Fullness Vitrase (default {formatFullness(VITRASE_FULLNESS_STANDARD)}×)
-                  </label>
-                  <div className="relative w-full">
+                  {(room.vitraseWidthOption ?? VITRASE_WIDTH_DEFAULT) === 'custom' && (
                     <input
-                      id={`fullness-vitrase-${room.id}`}
                       type="text"
                       inputMode="decimal"
-                      value={room.vitraseFullness || ''}
-                      onChange={(e) => onUpdate({ ...room, vitraseFullness: e.target.value })}
-                      placeholder={formatFullness(VITRASE_FULLNESS_STANDARD)}
-                      className="w-full min-h-[42px] rounded-xl border border-[#DCE1DD] bg-white pl-3 pr-8 text-sm font-mono font-medium tabular-nums text-[#18211C] placeholder:text-[#8E9A93] focus:border-[#11402C]"
+                      value={room.vitraseCustomWidthCm || ''}
+                      onChange={(e) => onUpdate({ ...room, vitraseCustomWidthCm: e.target.value })}
+                      placeholder="Lebar vitrase custom (cm)"
+                      aria-label="Lebar kain vitrase custom dalam cm"
+                      className="mt-1.5 w-full sm:w-48 min-h-[40px] rounded-xl border border-[#B89242] bg-white px-3 text-xs font-mono tabular-nums text-[#18211C] placeholder:font-sans placeholder:text-[#8E9A93] focus:border-[#11402C]"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#5A6760]">
-                      ×
-                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`kode-vitrase-${room.id}`}
+                    className="block text-[11px] font-medium text-[#5A6760] mb-1"
+                  >
+                    Kode / Warna Vitrase (opsional)
+                  </label>
+                  <input
+                    id={`kode-vitrase-${room.id}`}
+                    type="text"
+                    value={room.vitraseCode || ''}
+                    onChange={(e) => onUpdate({ ...room, vitraseCode: e.target.value })}
+                    placeholder="Contoh: Sheer Voile VT-01 Putih"
+                    className="w-full min-h-[40px] rounded-xl border border-[#DCE1DD] bg-white px-3 text-xs text-[#18211C] placeholder:text-[#8E9A93] focus:border-[#11402C]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor={`harga-vitrase-${room.id}`}
+                      className="block text-[11px] font-medium text-[#5A6760] mb-1"
+                    >
+                      Harga Vitrase / meter
+                    </label>
+                    <div className="relative w-full">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#5A6760]">
+                        Rp
+                      </span>
+                      <input
+                        id={`harga-vitrase-${room.id}`}
+                        type="text"
+                        inputMode="numeric"
+                        value={formatDigitsForInput(room.hargaVitrasePerMeter)}
+                        onChange={(e) => handlePriceField('hargaVitrasePerMeter', e.target.value)}
+                        placeholder={new Intl.NumberFormat('id-ID').format(pricing.vitrasePerMeter)}
+                        className="w-full min-h-[42px] rounded-xl border border-[#DCE1DD] bg-white pl-9 pr-3 text-sm font-mono font-medium tabular-nums text-[#18211C] placeholder:text-[#8E9A93] focus:border-[#11402C]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`fullness-vitrase-${room.id}`}
+                      className="block text-[11px] font-medium text-[#5A6760] mb-1"
+                    >
+                      Fullness Vitrase (default {formatFullness(VITRASE_FULLNESS_STANDARD)}×)
+                    </label>
+                    <div className="relative w-full">
+                      <input
+                        id={`fullness-vitrase-${room.id}`}
+                        type="text"
+                        inputMode="decimal"
+                        value={room.vitraseFullness || ''}
+                        onChange={(e) => onUpdate({ ...room, vitraseFullness: e.target.value })}
+                        placeholder={formatFullness(VITRASE_FULLNESS_STANDARD)}
+                        className="w-full min-h-[42px] rounded-xl border border-[#DCE1DD] bg-white pl-3 pr-8 text-sm font-mono font-medium tabular-nums text-[#18211C] placeholder:text-[#8E9A93] focus:border-[#11402C]"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#5A6760]">
+                        ×
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -661,7 +815,9 @@ export function RoomCard({
                     Tassel &amp; Hook
                   </span>
                   <span className="block text-xs text-[#5A6760] tabular-nums">
-                    1 pasang/unit · {formatRupiah(result.hargaTasselPerPasang)}/pasang
+                    {result.tasselIsOneWay
+                      ? `1 pcs/unit (½ pasang · satu arah) · ${formatRupiah(Math.round(result.hargaTasselPerPasang / 2))}/pcs`
+                      : `1 pasang/unit · ${formatRupiah(result.hargaTasselPerPasang)}/pasang`}
                   </span>
                 </span>
               </span>
@@ -852,7 +1008,9 @@ export function RoomCard({
                   <div className="min-w-0">
                     <span className="font-medium text-[#18211C]">Tassel &amp; Hook</span>
                     <span className="block text-xs text-[#5A6760] font-mono tabular-nums">
-                      {result.tasselTotalPasang} pasang × {formatRupiah(result.hargaTasselPerPasang)}
+                      {result.tasselIsOneWay
+                        ? `${result.tasselTotalPcs} pcs (satu arah) × ${formatRupiah(Math.round(result.hargaTasselPerPasang / 2))}`
+                        : `${result.tasselTotalPasang} pasang × ${formatRupiah(result.hargaTasselPerPasang)}`}
                     </span>
                   </div>
                   <span className="font-mono font-medium text-[#18211C] tabular-nums shrink-0">

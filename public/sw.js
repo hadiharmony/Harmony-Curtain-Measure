@@ -1,4 +1,4 @@
-const CACHE_NAME = 'harmony-curtain-measure-v1.0.0';
+const CACHE_NAME = 'harmony-curtain-measure-v1.1.0';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -14,6 +14,12 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => undefined)
   );
   self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

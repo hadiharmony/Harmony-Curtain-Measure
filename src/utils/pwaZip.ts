@@ -243,6 +243,17 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
         </div>
       </div>
       <div class="card">
+        <div class="card-hd"><strong>Backup &amp; Restore Data</strong></div>
+        <div class="card-bd">
+          <p class="muted" style="margin:0 0 10px;">Simpan riwayat &amp; tarif ke file JSON agar aman saat ganti HP atau bersihkan cache browser.</p>
+          <div class="grid2">
+            <button class="btn btn-primary" onclick="exportBackup()">Export JSON</button>
+            <button class="btn btn-outline" onclick="document.getElementById('backup-file').click()">Import JSON</button>
+          </div>
+          <input id="backup-file" type="file" accept="application/json,.json" class="hide" onchange="importBackup(this)" />
+        </div>
+      </div>
+      <div class="card">
         <div class="card-hd"><strong>Standar Perhitungan</strong></div>
         <div class="card-bd muted" style="font-size:13px;line-height:1.7;">
           Fullness Gorden Utama: <strong>${FULLNESS_STANDARD.toFixed(1).replace('.', ',')}×</strong><br/>
@@ -322,7 +333,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
     }
     function uid() { return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6); }
     function makeRoom() {
-      return { id: uid(), namaBidang: '', lebarCm: '', tinggiCm: '', jumlahUnit: 1, fabricWidthOption: 280, customFabricWidthCm: '', fullnessOption: 2.5, customFullness: '', vitraseFullness: '', patternType: 'polos', patternMatch: 'straight', patternRepeatCm: '', sewingMethod: 'standar', hematAllowance: 15, includeVitrase: false, includeRel: false, includeTassel: false, hargaGordenPerMeter: '', hargaVitrasePerMeter: '', hargaRelPerMeter: '', hargaTasselPerPasang: '', includePemasangan: false, biayaPemasanganPerUnit: '' };
+      return { id: uid(), namaBidang: '', lebarCm: '', tinggiCm: '', jumlahUnit: 1, fabricWidthOption: 280, customFabricWidthCm: '', vitraseWidthOption: 280, vitraseCustomWidthCm: '', fullnessOption: 2.5, customFullness: '', vitraseFullness: '', patternType: 'polos', patternMatch: 'straight', patternRepeatCm: '', headingStyle: 'smokering', openingType: 'center', fabricCode: '', vitraseCode: '', sewingMethod: 'standar', hematAllowance: 15, includeVitrase: false, includeRel: false, includeTassel: false, hargaGordenPerMeter: '', hargaVitrasePerMeter: '', hargaRelPerMeter: '', hargaTasselPerPasang: '', includePemasangan: false, biayaPemasanganPerUnit: '' };
     }
     function createProject() {
       return { id: uid(), estimateNumber: estNo(), createdAt: new Date().toISOString(), customer: { nama:'', whatsapp:'', lokasi:'', alamat:'', catatan:'' }, rooms: [makeRoom()] };
@@ -365,31 +376,49 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       return { valid:true, mode:'panel', panels, perUnit:baseU, total:baseU*Q, needW, cutH, adjH:cutH, pt, pm, pr, rep:0, forced:false, waste:0 };
     }
 
+    function fmtHeading(h) {
+      if (h === 'plisket') return 'Lipit / Plisket (Pinch Pleat)';
+      if (h === 's-fold') return 'S-Fold (Ripple Fold)';
+      if (h === 'hook') return 'Cantol / Hook';
+      return 'Smokering (Eyelet)';
+    }
+    function fmtOpening(o) {
+      if (o === 'one-way-left') return 'Satu Arah (Tarik Kiri)';
+      if (o === 'one-way-right') return 'Satu Arah (Tarik Kanan)';
+      return 'Belah Tengah';
+    }
     function calcRoom(r, idx) {
       const name = (r.namaBidang||'').trim() || ('Bidang ' + (idx+1));
       const L = pNum(r.lebarCm), T = pNum(r.tinggiCm), Q = Math.max(1, parseInt(r.jumlahUnit,10)||1);
       const W = r.fabricWidthOption === 'custom' ? pNum(r.customFabricWidthCm) : Number(r.fabricWidthOption);
+      const vOpt = r.vitraseWidthOption === undefined ? 280 : r.vitraseWidthOption;
+      const vW = vOpt === 'custom' ? pNum(r.vitraseCustomWidthCm) : Number(vOpt);
       const A = r.sewingMethod === 'standar' ? ${STANDARD_ALLOWANCE} : Number(r.hematAllowance);
       const fG = r.fullnessOption === 'custom' ? (pNum(r.customFullness) || FULLNESS) : (Number(r.fullnessOption) > 0 ? Number(r.fullnessOption) : FULLNESS);
       const fV = pNum(r.vitraseFullness) || VITRASE_FULLNESS;
       const pType = r.patternType === 'bermotif' ? 'bermotif' : 'polos';
       const pMatch = (r.patternMatch === 'half-drop' || r.patternMatch === 'railroaded') ? r.patternMatch : 'straight';
       const pRep = pNum(r.patternRepeatCm);
+      const hStyle = r.headingStyle || 'smokering';
+      const oType = r.openingType || 'center';
+      const fCode = (r.fabricCode || '').trim();
+      const vCode = (r.vitraseCode || '').trim();
       const g = calcFabric(L, T, W, A, fG, Q, pType, pMatch, pRep);
-      const v = calcFabric(L, T, W, A, fV, Q, 'polos', 'straight', 0);
+      const v = calcFabric(L, T, vW, A, fV, Q, 'polos', 'straight', 0);
       const hG = pRp(r.hargaGordenPerMeter, pricing.gordenPerMeter);
       const hV = pRp(r.hargaVitrasePerMeter, pricing.vitrasePerMeter);
       const hR = pRp(r.hargaRelPerMeter, pricing.relPerMeter);
       const hT = pRp(r.hargaTasselPerPasang, pricing.tasselPerPasang);
+      const isOneWay = oType !== 'center';
       const incP = Boolean(r.includePemasangan);
       const bP = incP ? pRp(r.biayaPemasanganPerUnit, 0) : 0;
       const bG = g.valid ? g.perUnit * hG : 0;
       const bV = (g.valid && r.includeVitrase) ? v.perUnit * hV : 0;
       const relM = L > 0 ? (L + ${RAIL_EXTRA_CM}) / 100 : 0;
       const bR = (L > 0 && r.includeRel) ? relM * hR : 0;
-      const bT = r.includeTassel ? hT : 0;
+      const bT = r.includeTassel ? (isOneWay ? Math.round(hT / 2) : hT) : 0;
       const subU = bG + bV + bR + bT + bP;
-      return { name, L, T, Q, W, A, fG, fV, g, v, hG, hV, hR, hT, bG, bV, relM, bR, bT, incP, bP, subU, sub: subU*Q, method: r.sewingMethod, incV: r.includeVitrase, incR: r.includeRel, incT: r.includeTassel };
+      return { name, L, T, Q, W, vW, A, fG, fV, hStyle, oType, fCode, vCode, isOneWay, g, v, hG, hV, hR, hT, bG, bV, relM, bR, bT, incP, bP, subU, sub: subU*Q, method: r.sewingMethod, incV: r.includeVitrase, incR: r.includeRel, incT: r.includeTassel };
     }
 
     function persistDraft() { saveJSON(STORAGE.DRAFT, state); }
@@ -467,12 +496,26 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
             '<button class="chip '+(r.sewingMethod==='hemat'?'active':'')+'" data-idx="'+i+'" data-val="hemat" onclick="onMethodClick(this)">Hemat Kain</button>'+
           '</div>'+
           (r.sewingMethod==='hemat' ? '<div class="grid4" style="margin-bottom:6px;">'+hemt+'</div><p class="muted" style="margin:0 0 10px;">Pemberat bawah memakai kain sisa potongan utama.</p>' : '')+
+          '<label class="lbl">Model Kepala / Jahitan<button type="button" class="info-btn" data-topic="headingStyle" onclick="openInfoModal(this)" aria-label="Penjelasan Model Kepala">i</button></label><div class="grid4" style="margin-bottom:10px;">'+
+            ['smokering','plisket','s-fold','hook'].map(function(h){ var lbl=h==='smokering'?'Smokering':(h==='plisket'?'Plisket':(h==='s-fold'?'S-Fold':'Hook')); return '<button class="chip '+((r.headingStyle||'smokering')===h?'active':'')+'" data-idx="'+i+'" data-val="'+h+'" onclick="onHeadingClick(this)">'+lbl+'</button>'; }).join('')+
+          '</div>'+
+          '<label class="lbl">Tipe Bukaan<button type="button" class="info-btn" data-topic="openingType" onclick="openInfoModal(this)" aria-label="Penjelasan Tipe Bukaan">i</button></label><div class="grid3" style="margin-bottom:10px;">'+
+            '<button class="chip '+((r.openingType||'center')==='center'?'active':'')+'" data-idx="'+i+'" data-val="center" onclick="onOpeningClick(this)">Belah Tengah</button>'+
+            '<button class="chip '+(r.openingType==='one-way-left'?'active':'')+'" data-idx="'+i+'" data-val="one-way-left" onclick="onOpeningClick(this)">Tarik Kiri</button>'+
+            '<button class="chip '+(r.openingType==='one-way-right'?'active':'')+'" data-idx="'+i+'" data-val="one-way-right" onclick="onOpeningClick(this)">Tarik Kanan</button>'+
+          '</div>'+
+          '<div style="margin-bottom:10px;"><label class="lbl">Kode / Warna Kain Gorden (opsional)</label><input type="text" value="'+esc(r.fabricCode||'')+'" placeholder="Contoh: Blackout BL-04 Grey" data-idx="'+i+'" oninput="setRoomField(this, 13)" /></div>'+
           '<div style="margin-bottom:10px;"><label class="lbl">Harga Kain Gorden / meter (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaGordenPerMeter||'')+'" placeholder="'+pricing.gordenPerMeter+'" data-idx="'+i+'" oninput="setRoomField(this, 5)" /></div>'+
-          '<label class="chk-row"><span><input type="checkbox" '+(r.includeVitrase?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 0)" />Vitrase Lapis Dalam (<span id="fv-lbl-'+i+'">'+fmtF(res.fV)+'</span>×)</span><span id="v-amt-'+i+'" class="num muted">'+(res.incV&&res.g.valid?fmtRp(res.bV*res.Q):'')+'</span></label>'+
-          (r.includeVitrase ? '<div class="grid2" style="padding:0 8px 8px 34px;"><div><label class="lbl">Harga Vitrase / meter (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaVitrasePerMeter||'')+'" placeholder="'+pricing.vitrasePerMeter+'" data-idx="'+i+'" oninput="setRoomField(this, 6)" /></div><div><label class="lbl">Fullness Vitrase (×)</label><input class="num" type="text" inputmode="decimal" value="'+esc(r.vitraseFullness||'')+'" placeholder="2,0" data-idx="'+i+'" oninput="setRoomField(this, 11)" /></div></div>' : '')+
+          '<label class="chk-row"><span><input type="checkbox" '+(r.includeVitrase?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 0)" />Vitrase Lapis Dalam (L '+res.vW+' cm · <span id="fv-lbl-'+i+'">'+fmtF(res.fV)+'</span>×)</span><span id="v-amt-'+i+'" class="num muted">'+(res.incV&&res.g.valid?fmtRp(res.bV*res.Q):'')+'</span></label>'+
+          (r.includeVitrase ? '<div style="padding:0 8px 10px 34px;"><label class="lbl">Lebar Kain Vitrase (cm)</label><div class="grid5" style="margin-bottom:8px;">'+
+            [280,240,200,140,'custom'].map(function(vw){ var curVW=r.vitraseWidthOption===undefined?280:r.vitraseWidthOption; var lbl=vw==='custom'?'Custom':String(vw); return '<button class="chip '+(curVW===vw?'active':'')+'" style="min-height:38px;font-size:11px;" data-idx="'+i+'" data-val="'+lbl.toLowerCase()+'" onclick="onVitWidthClick(this)">'+lbl+'</button>'; }).join('')+
+          '</div>'+
+          ((r.vitraseWidthOption==='custom') ? '<input class="num" style="margin-bottom:8px;" type="text" inputmode="decimal" value="'+esc(r.vitraseCustomWidthCm||'')+'" placeholder="Lebar vitrase custom (cm)" data-idx="'+i+'" oninput="setRoomField(this, 14)" />' : '')+
+          '<div style="margin-bottom:8px;"><label class="lbl">Kode / Warna Vitrase (opsional)</label><input type="text" value="'+esc(r.vitraseCode||'')+'" placeholder="Contoh: Sheer VT-01 Putih" data-idx="'+i+'" oninput="setRoomField(this, 15)" /></div>'+
+          '<div class="grid2"><div><label class="lbl">Harga Vitrase / meter (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaVitrasePerMeter||'')+'" placeholder="'+pricing.vitrasePerMeter+'" data-idx="'+i+'" oninput="setRoomField(this, 6)" /></div><div><label class="lbl">Fullness Vitrase (×)</label><input class="num" type="text" inputmode="decimal" value="'+esc(r.vitraseFullness||'')+'" placeholder="2,0" data-idx="'+i+'" oninput="setRoomField(this, 11)" /></div></div></div>' : '')+
           '<label class="chk-row"><span><input type="checkbox" '+(r.includeRel?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 1)" />Rel / Tiang Gorden (+20 cm)</span><span id="r-amt-'+i+'" class="num muted">'+(res.incR&&res.L>0?fmtRp(res.bR*res.Q):'')+'</span></label>'+
           (r.includeRel ? '<div style="padding:0 8px 8px 34px;"><label class="lbl">Harga Rel / Tiang / meter (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaRelPerMeter||'')+'" placeholder="'+pricing.relPerMeter+'" data-idx="'+i+'" oninput="setRoomField(this, 7)" /></div>' : '')+
-          '<label class="chk-row"><span><input type="checkbox" '+(r.includeTassel?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 2)" />Tassel &amp; Hook</span><span id="t-amt-'+i+'" class="num muted">'+(res.incT?fmtRp(res.bT*res.Q):'')+'</span></label>'+
+          '<label class="chk-row"><span><input type="checkbox" '+(r.includeTassel?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 2)" />Tassel &amp; Hook ('+(res.isOneWay?'1 pcs/unit':'1 psg/unit')+')</span><span id="t-amt-'+i+'" class="num muted">'+(res.incT?fmtRp(res.bT*res.Q):'')+'</span></label>'+
           (r.includeTassel ? '<div style="padding:0 8px 8px 34px;"><label class="lbl">Harga Tassel &amp; Hook / pasang (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.hargaTasselPerPasang||'')+'" placeholder="'+pricing.tasselPerPasang+'" data-idx="'+i+'" oninput="setRoomField(this, 8)" /></div>' : '')+
           '<label class="chk-row"><span><input type="checkbox" '+(r.includePemasangan?'checked':'')+' data-idx="'+i+'" onchange="setRoomBool(this, 3)" />Biaya Pemasangan (per unit)</span><span id="p-amt-'+i+'" class="num muted">'+(res.incP&&res.bP>0?fmtRp(res.bP*res.Q):'')+'</span></label>'+
           (r.includePemasangan ? '<div style="padding:0 8px 8px 34px;"><label class="lbl">Nominal Pemasangan / unit (Rp)</label><input class="num" type="number" inputmode="numeric" value="'+esc(r.biayaPemasanganPerUnit||'')+'" placeholder="100000" data-idx="'+i+'" oninput="setRoomField(this, 9)" /></div>' : '')+
@@ -490,12 +533,13 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       var wasteNote = (res.g.pt === 'bermotif' && res.g.waste > 0.001)
         ? '<div class="muted" style="color:#7D6124;font-size:11px;padding-bottom:6px;">' + (res.g.forced ? 'Dipotong vertikal agar motif tegak · ' : '') + 'Selisih sambung motif +' + fmtM(res.g.waste) + ' m/unit' + (res.g.pm === 'half-drop' ? ' (termasuk +1 repeat half-drop)' : '') + '</div>'
         : '';
+      var tasTxt = res.isOneWay ? (res.Q + ' pcs (satu arah) × ' + fmtRp(Math.round(res.hT/2))) : (res.Q + ' psg × ' + fmtRp(res.hT));
       return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">'+
         '<div class="row"><span>Gorden ('+(res.g.mode==='panel'?res.g.panels+' panel':'utuh')+repTag+' · '+fmtM(res.g.perUnit)+' m/unit · '+fmtRp(res.hG)+'/m)</span><strong class="num">'+fmtRp(res.bG*res.Q)+'</strong></div>'+
         wasteNote+
-        (res.incV?'<div class="row"><span>Vitrase ('+fmtM(res.v.perUnit)+' m/unit · '+fmtRp(res.hV)+'/m)</span><strong class="num">'+fmtRp(res.bV*res.Q)+'</strong></div>':'')+
+        (res.incV?'<div class="row"><span>Vitrase (L '+res.vW+' · '+fmtM(res.v.perUnit)+' m/unit · '+fmtRp(res.hV)+'/m)</span><strong class="num">'+fmtRp(res.bV*res.Q)+'</strong></div>':'')+
         (res.incR?'<div class="row"><span>Rel / Tiang ('+fmtM(res.relM)+' m/unit · '+fmtRp(res.hR)+'/m)</span><strong class="num">'+fmtRp(res.bR*res.Q)+'</strong></div>':'')+
-        (res.incT?'<div class="row"><span>Tassel &amp; Hook ('+res.Q+' psg × '+fmtRp(res.hT)+')</span><strong class="num">'+fmtRp(res.bT*res.Q)+'</strong></div>':'')+
+        (res.incT?'<div class="row"><span>Tassel &amp; Hook ('+tasTxt+')</span><strong class="num">'+fmtRp(res.bT*res.Q)+'</strong></div>':'')+
         (res.incP&&res.bP>0?'<div class="row"><span>Biaya Pemasangan ('+res.Q+' unit × '+fmtRp(res.bP)+')</span><strong class="num">'+fmtRp(res.bP*res.Q)+'</strong></div>':'')+
         '<div class="row" style="padding-top:10px;"><strong>Subtotal '+esc(res.name)+'</strong><strong class="num" style="font-size:16px;color:var(--green);">'+fmtRp(res.sub)+'</strong></div></div>';
     }
@@ -557,9 +601,25 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
       state.rooms[i].patternMatch = el.dataset.val;
       persistDraft(); renderRooms();
     }
+    function onHeadingClick(el) {
+      var i = Number(el.dataset.idx);
+      state.rooms[i].headingStyle = el.dataset.val;
+      persistDraft(); renderRooms();
+    }
+    function onOpeningClick(el) {
+      var i = Number(el.dataset.idx);
+      state.rooms[i].openingType = el.dataset.val;
+      persistDraft(); renderRooms();
+    }
+    function onVitWidthClick(el) {
+      var i = Number(el.dataset.idx);
+      var v = el.dataset.val;
+      state.rooms[i].vitraseWidthOption = v === 'custom' ? 'custom' : Number(v);
+      persistDraft(); renderRooms();
+    }
     function setRoomField(el, field) {
       var i = Number(el.dataset.idx);
-      var keys = ['namaBidang', 'lebarCm', 'tinggiCm', 'jumlahUnit', 'customFabricWidthCm', 'hargaGordenPerMeter', 'hargaVitrasePerMeter', 'hargaRelPerMeter', 'hargaTasselPerPasang', 'biayaPemasanganPerUnit', 'customFullness', 'vitraseFullness', 'patternRepeatCm'];
+      var keys = ['namaBidang', 'lebarCm', 'tinggiCm', 'jumlahUnit', 'customFabricWidthCm', 'hargaGordenPerMeter', 'hargaVitrasePerMeter', 'hargaRelPerMeter', 'hargaTasselPerPasang', 'biayaPemasanganPerUnit', 'customFullness', 'vitraseFullness', 'patternRepeatCm', 'fabricCode', 'vitraseCustomWidthCm', 'vitraseCode'];
       var k = keys[field];
       state.rooms[i][k] = k === 'jumlahUnit' ? Math.max(1, parseInt(el.value, 10) || 1) : el.value;
       persistDraft(); updateOutputsOnly();
@@ -596,6 +656,9 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
         lines.push('Ukuran: '+res.L+' × '+res.T+' cm');
         lines.push('Jumlah: '+res.Q+' unit');
         lines.push('Lebar Kain: '+res.W+' cm');
+        lines.push('Model Kepala: '+fmtHeading(res.hStyle));
+        lines.push('Bukaan: '+fmtOpening(res.oType));
+        if (res.fCode) lines.push('Kode Kain: '+res.fCode);
         lines.push('Metode: '+(res.method==='standar'?'Standar (toleransi 30 cm)':'Hemat Kain (toleransi '+res.A+' cm)'));
         lines.push('Fullness: '+fmtF(res.fG)+'×');
         if (res.g.valid && res.g.pt==='bermotif' && res.g.pr>0) {
@@ -608,9 +671,9 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
         }
         lines.push('');
         lines.push('• Gorden Kain: '+fmtM(res.g.perUnit)+' mtr/unit (@ '+fmtRp(res.hG)+') = '+fmtRp(res.bG));
-        if (res.incV) lines.push('• Vitrase: '+fmtM(res.v.perUnit)+' mtr/unit (@ '+fmtRp(res.hV)+(Math.abs(res.fV-VITRASE_FULLNESS)>1e-6?' · fullness '+fmtF(res.fV)+'×':'')+') = '+fmtRp(res.bV));
+        if (res.incV) lines.push('• Vitrase: '+fmtM(res.v.perUnit)+' mtr/unit (@ '+fmtRp(res.hV)+' · L '+res.vW+' cm'+(Math.abs(res.fV-VITRASE_FULLNESS)>1e-6?' · fullness '+fmtF(res.fV)+'×':'')+(res.vCode?' · '+res.vCode:'')+') = '+fmtRp(res.bV));
         if (res.incR) lines.push('• Rel / Tiang: '+fmtM(res.relM)+' mtr/unit (@ '+fmtRp(res.hR)+') = '+fmtRp(res.bR));
-        if (res.incT) lines.push('• Tassel & Hook: 1 pasang/unit = '+fmtRp(res.bT));
+        if (res.incT) lines.push('• Tassel & Hook: '+(res.isOneWay?'1 pcs/unit (satu arah)':'1 pasang/unit')+' = '+fmtRp(res.bT));
         if (res.incP && res.bP > 0) lines.push('• Pemasangan: '+fmtRp(res.bP)+'/unit');
         lines.push('');
         lines.push('Subtotal: '+fmtRp(res.sub));
@@ -681,8 +744,70 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
           ['Railroaded', 'Masukkan repeat horizontal (R_H) menyamping mengikuti lebar gorden.']
         ],
         ex: 'Contoh T+A = 245 cm, Repeat = 64 cm → ceil(245 ÷ 64) = 4 repeat → 256 cm/panel.'
+      },
+      headingStyle: {
+        t: 'Model Kepala / Jahitan',
+        s: 'Jenis lipatan atas gorden & kesesuaian rel',
+        p: ['Model kepala gorden memengaruhi tampilan lipatan dan jenis rel/tiang yang dipakai.'],
+        b: [
+          ['Smokering (Eyelet)', 'Ring lubang untuk rel pipa bundar.'],
+          ['Lipit / Plisket', 'Lipatan cubit dengan kawat S/hook, cocok untuk rel kotak/box plafon.'],
+          ['S-Fold (Ripple Fold)', 'Gelombang simetris S modern dengan rel & pita khusus.'],
+          ['Cantol / Hook', 'Pita polos ekonomis untuk vitrase atau anggaran ringkas.']
+        ]
+      },
+      openingType: {
+        t: 'Tipe Bukaan & Tassel',
+        s: 'Arah tarik gorden & jumlah pengikat',
+        p: ['Membantu pembagian panel dan otomatis menyesuaikan hitungan Tassel & Hook.'],
+        b: [
+          ['Belah Tengah', 'Membuka ke kiri & kanan. Tassel dihitung 1 pasang (2 pcs)/unit.'],
+          ['Satu Arah (Kiri / Kanan)', 'Ditarik ke satu sisi. Tassel dihitung 1 pcs (½ pasang)/unit.']
+        ]
       }
     };
+    function exportBackup() {
+      var payload = { app: 'Harmony Curtain Measure', version: '${APP_INFO.version}', exportedAt: new Date().toISOString(), pricing: pricing, history: loadJSON(STORAGE.HIST, []), draft: state };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'Harmony-Curtain-Backup.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+      toast('Backup JSON diunduh.');
+    }
+    function importBackup(input) {
+      var f = input.files && input.files[0]; input.value = '';
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function() {
+        try {
+          var obj = JSON.parse(String(reader.result || ''));
+          if (!obj || typeof obj !== 'object') throw new Error('invalid');
+          if (obj.pricing && typeof obj.pricing === 'object') {
+            ['gordenPerMeter','vitrasePerMeter','relPerMeter','tasselPerPasang'].forEach(function(k){
+              var n = Number(obj.pricing[k]);
+              if (isFinite(n) && n >= 0) pricing[k] = Math.round(n);
+            });
+            saveJSON(STORAGE.PRICE, pricing);
+          }
+          var added = 0;
+          if (Array.isArray(obj.history)) {
+            var cur = loadJSON(STORAGE.HIST, []);
+            var map = {};
+            cur.forEach(function(x){ if (x && x.id) map[x.id] = x; });
+            obj.history.forEach(function(x){ if (x && x.id && Array.isArray(x.rooms)) { if (!map[x.id]) added++; map[x.id] = x; } });
+            var merged = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return (Date.parse(b.updatedAt||b.createdAt||'')||0) - (Date.parse(a.updatedAt||a.createdAt||'')||0); }).slice(0, MAX_HIST);
+            saveJSON(STORAGE.HIST, merged);
+          }
+          renderSettings(); renderRooms();
+          toast('Backup dipulihkan (' + added + ' proyek baru).');
+        } catch {
+          toast('File backup JSON tidak valid.');
+        }
+      };
+      reader.readAsText(f);
+    }
     function openInfoModal(el) {
       var d = INFO_TOPICS[el.dataset.topic];
       if (!d) return;
@@ -776,7 +901,7 @@ function buildStandaloneIndexHtml(pricing: PricingConfig): string {
 }
 
 function buildStandaloneSw(): string {
-  return `const CACHE_NAME = 'harmony-curtain-measure-standalone-v1.0.0';
+  return `const CACHE_NAME = 'harmony-curtain-measure-standalone-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -792,6 +917,12 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => undefined)
   );
   self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

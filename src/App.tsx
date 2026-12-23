@@ -3,6 +3,7 @@ import {
   History,
   MessageCircle,
   Plus,
+  RefreshCw,
   Ruler,
   Save,
   SlidersHorizontal,
@@ -17,6 +18,7 @@ import { SettingsPwaView } from './components/SettingsPwaView';
 import { WhatsAppModal } from './components/WhatsAppModal';
 import { APP_INFO, PricingConfig } from './config/pricing';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { useSWUpdate } from './hooks/useSWUpdate';
 import { CurtainRoom, CustomerInfo, ProjectEstimate } from './types/curtain';
 import {
   calculateProjectTotals,
@@ -79,6 +81,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const pwaState = usePWAInstall();
+  const swUpdate = useSWUpdate();
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -216,6 +219,11 @@ export default function App() {
     notify('Estimasi dihapus dari riwayat.');
   };
 
+  const handleRestoreBackup = (nextHistory: ProjectEstimate[], nextPricing: PricingConfig) => {
+    setHistory(nextHistory);
+    setPricing(nextPricing);
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F5] text-[#18211C]">
       {/* Sticky Single-Row Top Header (3-Zone Contract) */}
@@ -287,6 +295,26 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
+        {swUpdate.hasUpdate && (
+          <div className="mb-4 rounded-2xl bg-[#F7F1E2] border border-[#E6D5AF] px-4 py-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#4D3A13]">
+                Versi baru aplikasi tersedia
+              </p>
+              <p className="text-[11px] text-[#5E4718]">
+                Muat ulang untuk memakai pembaruan terbaru. Data tersimpan aman.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={swUpdate.applyUpdate}
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#11402C] hover:bg-[#0B2A1D] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Muat Ulang
+            </button>
+          </div>
+        )}
         {activeTab === 'measure' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left Workspace Column: Customer + Multi-Bidang Cards */}
@@ -495,7 +523,9 @@ export default function App() {
         {activeTab === 'settings' && (
           <SettingsPwaView
             pricing={pricing}
+            history={history}
             onUpdatePricing={setPricing}
+            onRestoreBackup={handleRestoreBackup}
             onNotify={notify}
             pwaState={pwaState}
           />

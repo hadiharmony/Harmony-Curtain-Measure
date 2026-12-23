@@ -105,3 +105,163 @@ export function savePricing(pricing: PricingConfig): void {
     // Ignore quota error
   }
 }
+
+export interface BackupPayload {
+  app: string;
+  version: string;
+  exportedAt: string;
+  pricing: PricingConfig;
+  history: ProjectEstimate[];
+  draft: DraftData | null;
+}
+
+export interface ImportBackupResult {
+  ok: boolean;
+  message: string;
+  history: ProjectEstimate[];
+  pricing: PricingConfig;
+  addedCount: number;
+  droppedCount: number;
+}
+
+function sanitizePricing(raw: unknown): PricingConfig {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const pick = (k: keyof PricingConfig) => {
+    const n = Number(src[k]);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n) : DEFAULT_PRICING[k];
+  };
+  return {
+    gordenPerMeter: pick('gordenPerMeter'),
+    vitrasePerMeter: pick('vitrasePerMeter'),
+    relPerMeter: pick('relPerMeter'),
+    tasselPerPasang: pick('tasselPerPasang'),
+  };
+}
+
+export function exportBackupJson(pricing: PricingConfig, history: ProjectEstimate[]): void {
+  const payload: BackupPayload = {
+    app: 'Harmony Curtain Measure',
+    version: 'V1.1.0',
+    exportedAt: new Date().toISOString(),
+    pricing,
+    history,
+    draft: loadDraft(),
+  };
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `Harmony-Curtain-Backup-${ymd}.json`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export function importBackupJson(
+  rawText: string,
+  currentHistory: ProjectEstimate[],
+  currentPricing: PricingConfig
+): ImportBackupResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return {
+      ok: false,
+      message: 'File backup tidak valid (format JSON rusak).',
+      history: currentHistory,
+      pricing: currentPricing,
+      addedCount: 0,
+      droppedCount: 0,
+    };
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      ok: false,
+      message: 'Isi file backup tidak dikenali.',
+      history: currentHistory,
+      pricing: currentPricing,
+      addedCount: 0,
+      droppedCount: 0,
+    };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  const incomingHistory = Array.isArray(obj.history)
+    ? obj.history.filter(
+        (item): item is ProjectEstimate =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as ProjectEstimate).id === 'string' &&
+          typeof (item as ProjectEstimate).estimateNumber === 'string' &&
+          Array.isArray((item as ProjectEstimate).rooms)
+      )
+    : null;
+
+  if (!incomingHistory && !obj.pricing) {
+    return {
+      ok: false,
+      message: 'File tidak berisi data riwayat atau tarif Harmony Curtain Measure.',
+      history: currentHistory,
+      pricing: currentPricing,
+      addedCount: 0,
+      droppedCount: 0,
+    };
+  }
+
+  const mergedPricing = obj.pricing ? sanitizePricing(obj.pricing) : currentPricing;
+  const map = new Map<string, ProjectEstimate>();
+  for (const item of currentHistory) {
+    map.set(item.id, item);
+  }
+  let addedCount = 0;
+  if (incomingHistory) {
+    for (const item of incomingHistory) {
+      if (!map.has(item.id)) {
+        addedCount += 1;
+      }
+      map.set(item.id, item);
+    }
+  }
+
+  const sorted = Array.from(map.values()).sort((a, b) => {
+    const tA = Date.parse(a.updatedAt || a.createdAt || '') || 0;
+    const tB = Date.parse(b.updatedAt || b.createdAt || '') || 0;
+    return tB - tA;
+  });
+
+  const droppedCount = Math.max(0, sorted.length - MAX_HISTORY_PROJECTS);
+  const finalHistory = sorted.slice(0, MAX_HISTORY_PROJECTS);
+
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(finalHistory));
+    window.localStorage.setItem(STORAGE_KEYS.PRICING, JSON.stringify(mergedPricing));
+  } catch {
+    return {
+      ok: false,
+      message: 'Gagal menyimpan data backup ke penyimpanan perangkat.',
+      history: currentHistory,
+      pricing: currentPricing,
+      addedCount: 0,
+      droppedCount: 0,
+    };
+  }
+
+  return {
+    ok: true,
+    message:
+      droppedCount > 0
+        ? `Backup dipulihkan (${addedCount} proyek baru, ${droppedCount} terlama melewati batas ${MAX_HISTORY_PROJECTS}).`
+        : `Backup dipulihkan (${addedCount} proyek baru ditambahkan, tarif diperbarui).`,
+    history: finalHistory,
+    pricing: mergedPricing,
+    addedCount,
+    droppedCount,
+  };
+}

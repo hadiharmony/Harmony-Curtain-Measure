@@ -5,11 +5,14 @@ import {
   RAIL_EXTRA_CM,
   STANDARD_ALLOWANCE,
   VITRASE_FULLNESS_STANDARD,
+  VITRASE_WIDTH_DEFAULT,
 } from '../config/pricing';
 import {
   CurtainRoom,
   FabricCalculationDetail,
   FabricPatternType,
+  HeadingStyle,
+  OpeningType,
   PatternMatchType,
   ProjectEstimate,
   ProjectTotals,
@@ -56,12 +59,18 @@ export function createDefaultRoom(): CurtainRoom {
     jumlahUnit: 1,
     fabricWidthOption: 280,
     customFabricWidthCm: '',
+    vitraseWidthOption: VITRASE_WIDTH_DEFAULT,
+    vitraseCustomWidthCm: '',
     fullnessOption: 2.5,
     customFullness: '',
     vitraseFullness: '',
     patternType: 'polos',
     patternMatch: 'straight',
     patternRepeatCm: '',
+    headingStyle: 'smokering',
+    openingType: 'center',
+    fabricCode: '',
+    vitraseCode: '',
     sewingMethod: 'standar',
     hematAllowance: 15,
     includeVitrase: false,
@@ -81,6 +90,38 @@ export function resolveFabricWidth(room: CurtainRoom): number {
     return parseNumericInput(room.customFabricWidthCm);
   }
   return room.fabricWidthOption;
+}
+
+export function resolveVitraseFabricWidth(room: CurtainRoom): number {
+  const opt = room.vitraseWidthOption ?? VITRASE_WIDTH_DEFAULT;
+  if (opt === 'custom') {
+    return parseNumericInput(room.vitraseCustomWidthCm || '');
+  }
+  return opt;
+}
+
+export function formatHeadingStyle(style: HeadingStyle): string {
+  switch (style) {
+    case 'smokering':
+      return 'Smokering (Eyelet)';
+    case 'plisket':
+      return 'Lipit / Plisket (Pinch Pleat)';
+    case 's-fold':
+      return 'S-Fold (Ripple Fold)';
+    case 'hook':
+      return 'Cantol / Hook';
+  }
+}
+
+export function formatOpeningType(opening: OpeningType): string {
+  switch (opening) {
+    case 'center':
+      return 'Belah Tengah';
+    case 'one-way-left':
+      return 'Satu Arah (Tarik Kiri)';
+    case 'one-way-right':
+      return 'Satu Arah (Tarik Kanan)';
+  }
 }
 
 export function resolveGordenFullness(room: CurtainRoom): number {
@@ -295,6 +336,11 @@ export function calculateRoom(
   const tinggiCm = parseNumericInput(room.tinggiCm);
   const jumlahUnit = Math.max(1, Math.floor(room.jumlahUnit) || 1);
   const lebarKainCm = resolveFabricWidth(room);
+  const vitraseLebarKainCm = resolveVitraseFabricWidth(room);
+  const headingStyle: HeadingStyle = room.headingStyle ?? 'smokering';
+  const openingType: OpeningType = room.openingType ?? 'center';
+  const fabricCode = (room.fabricCode || '').trim();
+  const vitraseCode = (room.vitraseCode || '').trim();
   const toleransiCm = resolveAllowance(room);
 
   const gordenFullness = resolveGordenFullness(room);
@@ -318,7 +364,7 @@ export function calculateRoom(
   const vitrase = calculateFabricNeeds(
     lebarCm,
     tinggiCm,
-    lebarKainCm,
+    vitraseLebarKainCm,
     toleransiCm,
     vitraseFullness,
     jumlahUnit
@@ -356,8 +402,15 @@ export function calculateRoom(
     lebarCm > 0 && room.includeRel ? panjangRelMeterPerUnit * hargaRelPerMeter : 0;
   const biayaRelTotal = biayaRelPerUnit * jumlahUnit;
 
-  const tasselTotalPasang = room.includeTassel ? jumlahUnit : 0;
-  const biayaTasselPerUnit = room.includeTassel ? hargaTasselPerPasang : 0;
+  const tasselIsOneWay = openingType !== 'center';
+  const tasselPairsPerUnit = tasselIsOneWay ? 0.5 : 1;
+  const tasselTotalPasang = room.includeTassel ? jumlahUnit * tasselPairsPerUnit : 0;
+  const tasselTotalPcs = room.includeTassel ? jumlahUnit * (tasselIsOneWay ? 1 : 2) : 0;
+  const biayaTasselPerUnit = room.includeTassel
+    ? tasselIsOneWay
+      ? Math.round(hargaTasselPerPasang / 2)
+      : hargaTasselPerPasang
+    : 0;
   const biayaTasselTotal = biayaTasselPerUnit * jumlahUnit;
 
   const includePemasangan = Boolean(room.includePemasangan);
@@ -382,6 +435,11 @@ export function calculateRoom(
     tinggiCm,
     jumlahUnit,
     lebarKainCm,
+    vitraseLebarKainCm,
+    headingStyle,
+    openingType,
+    fabricCode,
+    vitraseCode,
     sewingMethod: room.sewingMethod,
     toleransiCm,
     gorden,
@@ -401,7 +459,9 @@ export function calculateRoom(
     biayaRelTotal,
     includeTassel: room.includeTassel,
     hargaTasselPerPasang,
+    tasselIsOneWay,
     tasselTotalPasang,
+    tasselTotalPcs,
     biayaTasselPerUnit,
     biayaTasselTotal,
     includePemasangan,
@@ -542,6 +602,11 @@ export function buildWhatsAppMessage(
     lines.push(`Ukuran: ${formatDimension(res.lebarCm)} × ${formatDimension(res.tinggiCm)} cm`);
     lines.push(`Jumlah: ${res.jumlahUnit} unit`);
     lines.push(`Lebar Kain: ${formatDimension(res.lebarKainCm)} cm`);
+    lines.push(`Model Kepala: ${formatHeadingStyle(res.headingStyle)}`);
+    lines.push(`Bukaan: ${formatOpeningType(res.openingType)}`);
+    if (res.fabricCode) {
+      lines.push(`Kode Kain: ${res.fabricCode}`);
+    }
     lines.push(`Metode: ${metodeLabel}`);
     lines.push(`Fullness: ${formatFullness(res.gorden.fullness)}×`);
     if (res.valid && res.gorden.patternType === 'bermotif' && res.gorden.patternRepeatCm > 0) {
@@ -572,8 +637,10 @@ export function buildWhatsAppMessage(
         Math.abs(res.vitrase.fullness - VITRASE_FULLNESS_STANDARD) > 1e-6
           ? ` · fullness ${formatFullness(res.vitrase.fullness)}×`
           : '';
+      const vitWidthLabel = ` · L ${formatDimension(res.vitraseLebarKainCm)} cm`;
+      const vitCodeLabel = res.vitraseCode ? ` · ${res.vitraseCode}` : '';
       lines.push(
-        `• Vitrase: ${formatMeter(res.vitrase.meterPerUnit)} mtr/unit (@ ${formatRupiah(res.hargaVitrasePerMeter)}${vitFullLabel}) = ${formatRupiah(res.biayaVitrasePerUnit)}`
+        `• Vitrase: ${formatMeter(res.vitrase.meterPerUnit)} mtr/unit (@ ${formatRupiah(res.hargaVitrasePerMeter)}${vitWidthLabel}${vitFullLabel}${vitCodeLabel}) = ${formatRupiah(res.biayaVitrasePerUnit)}`
       );
     }
 
@@ -585,7 +652,7 @@ export function buildWhatsAppMessage(
 
     if (res.includeTassel) {
       lines.push(
-        `• Tassel & Hook: 1 pasang/unit = ${formatRupiah(res.biayaTasselPerUnit)}`
+        `• Tassel & Hook: ${res.tasselIsOneWay ? '1 pcs/unit (satu arah)' : '1 pasang/unit'} = ${formatRupiah(res.biayaTasselPerUnit)}`
       );
     }
 
